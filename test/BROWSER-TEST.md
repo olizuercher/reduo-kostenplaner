@@ -9,5 +9,10 @@ Ablauf, Stand 08.12.2026 ohne Fehler durchgelaufen:
 4. Alle Register öffnen: Ausschreibung, Offertvergleich, Nachträge, Kostenkontrolle, Preisbibliothek, Projektdaten, Sicherung
 5. PDF-Vorschau KV und Kostenstand öffnen und schliessen
 
-Noch nicht abgedeckt: Offerte erfassen/vergeben, Rechnung, Nachtrag mit Foto und Unterschrift,
+6. Offerte erfassen und vergeben, Teilvergabe über «Diese Vergabe deckt ab» – Prognose 47'500.00
+7. Kostenkontrolle zeigt «+ 25'000.00 KV noch nicht vergeben»
+8. Nachtrag erfassen und löschen, Kasten zeigt «Prognose Gesamtkosten inkl. MWST»
+9. Excel-Import: Zeile mit «1.250,50» bleibt im Feld stehen, zwei Preise werden importiert
+
+Noch nicht abgedeckt: fehlgeschlagenes Löschen, Preis aus Bibliothek übernehmen und anpassen, Rechnung, Nachtrag mit Foto und Unterschrift,
 PDFs Leistungsbeschrieb und Nachtrag, Sicherung herunterladen/zurückspielen, Excel-Import.

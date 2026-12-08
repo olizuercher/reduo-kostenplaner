@@ -7,7 +7,7 @@ const chf=v=>nf.format(Math.round((+v||0)*100)/100);
 const chfPdf=v=>chf(v).replace(/[’’]/g,"'");
 const qty=v=>v===''||v==null?'':nf0.format(+v);
 const pnum=v=>{if(v==null)return 0;const s=String(v).replace(/[−–]/g,'-').replace(/[’'\s]/g,'').replace(',','.');const n=parseFloat(s);return isFinite(n)?n:0};
-const today=()=>new Date().toISOString().slice(0,10);
+const today=()=>{const d=new Date(),z=n=>String(n).padStart(2,'0');return`${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}`};
 const dch=d=>{if(!d)return'';const[y,m,t]=String(d).split('-');return t?`${t}.${m}.${y}`:d};
 const uid=()=>(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));
 /* Betrag einer Position: Menge × Preis, auf 5 Rappen gerundet */

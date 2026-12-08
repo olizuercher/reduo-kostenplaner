@@ -9,7 +9,7 @@ test('Rundung auf 5 Rappen und auf Rappen', () => {
   eq(k.r5(1.025), 1.05); eq(k.r5(1.024), 1.00); eq(k.r5(999.99), 1000); eq(k.r5(-2.63), -2.65); eq(k.r5(0), 0);
   eq(k.r2(2377.150786), 2377.15); eq(k.r2(0.125), 0.13);
 });
-test('Bekannter Fehler: halbe Rappen wie 1.005 werden wegen der Gleitkommazahl abgerundet', { todo: 'neu gefunden, noch offen' }, () => { eq(k.r2(1.005), 1.01); });
+test('Halbe Rappen wie 1.005 werden aufgerundet', () => { eq(k.r2(1.005), 1.01); eq(k.r2(-1.005), -1.01); eq(k.r2(10.075), 10.08); eq(k.r2(57671.35), 57671.35); });
 test('Zahlen lesen: Apostroph, Komma, Minuszeichen', () => {
   eq(k.pnum("1'250.50"), 1250.5); eq(k.pnum('12,5'), 12.5); eq(k.pnum('−300'), -300); eq(k.pnum(''), 0); eq(k.pnum('abc'), 0);
 });
@@ -72,8 +72,17 @@ test('Offerte und Rechnung auf feinerem BKP landen im selben Gewerk wie der KV',
 test('Fett/kursiv wird sauber zerlegt', () => {
   assert.equal(k.plainRich('**EG:** Wand *neu*\n3.5k pro Einheit'), 'EG: Wand neu\n3.5k pro Einheit');
 });
-test('Bekannter Fehler 1: Teilvergabe darf den Rest des Gewerks nicht aus der Prognose werfen', { todo: 'Befund 1, noch offen' }, () => {
-  const p = k.setze(P({ honorar: 0 }), { positions: [{ bkp: '251', menge: 1, ep: 21000 }, { bkp: '254', menge: 1, ep: 25000 }],
-    offers: [{ bkp: '251', brutto: 20000, vergeben: true }] });
-  eq(k.calc(p).row('25').prog, 45000);
+test('Teilvergabe: nicht abgedeckte Positionen bleiben mit dem KV-Betrag in der Prognose', () => {
+  const pos = [{ bkp: '251', menge: 1, ep: 21000 }, { bkp: '254', menge: 1, ep: 25000 }];
+  const p = k.setze(P({ honorar: 0 }), { positions: pos, offers: [{ bkp: '251', brutto: 20000, vergeben: true, deckt: ['positions0'] }] });
+  let r = k.calc(p).row('25'); eq(r.vg, 20000); eq(r.rest, 25000); eq(r.prog, 45000); eq(r.dev, -1000);
+  // ohne «deckt» gilt die Vergabe wie bisher für das ganze Gewerk
+  k.setze(p, { positions: pos, offers: [{ bkp: '25', brutto: 44000, vergeben: true }] });
+  r = k.calc(p).row('25'); eq(r.rest, 0); eq(r.prog, 44000);
+  // zwei Vergaben decken zusammen alles ab; gelöschte Positionen in «deckt» stören nicht
+  k.setze(p, { positions: pos, offers: [{ bkp: '25', brutto: 20000, vergeben: true, deckt: ['positions0', 'gibtsnichtmehr'] }, { bkp: '25', brutto: 24000, vergeben: true, deckt: ['positions1'] }] });
+  r = k.calc(p).row('25'); eq(r.rest, 0); eq(r.prog, 44000);
+  // nicht vergebene Offerte ändert nichts; Optionen zählen nie zum Rest
+  k.setze(p, { positions: [...pos, { bkp: '252', menge: 1, ep: 999, option: true }], offers: [{ bkp: '25', brutto: 1, vergeben: false, deckt: [] }, { bkp: '25', brutto: 20000, vergeben: true, deckt: ['positions0'] }] });
+  r = k.calc(p).row('25'); eq(r.prog, 45000);
 });

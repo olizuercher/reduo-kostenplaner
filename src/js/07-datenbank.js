@@ -31,5 +31,5 @@ async function save(coll,id,data){
     if(pc)clearDraft(pc);return true}
   catch(e){toast(e&&e.code==='invalid_argument'?'Speichern nicht möglich: keine Schreibrechte oder ungültige Daten':e&&e.code==='quota_exceeded'?'Speichern nicht möglich: Speicher ist voll':'Speichern fehlgeschlagen – bitte nochmals versuchen');return false}
 }
-async function del(coll,id){try{await S.db.collection(coll).doc(id).delete()}catch(e){toast('Löschen fehlgeschlagen')}}
+async function del(coll,id){try{await S.db.collection(coll).doc(id).delete();return true}catch(e){toast('Löschen fehlgeschlagen – nichts wurde entfernt');return false}}
 

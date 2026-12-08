@@ -71,14 +71,14 @@ async function makePdf(kind,preview){
     doc.text('St. Gallen, '+dch(p.datum||today()),L,y);doc.line(L,y+14,L+65,y+14);doc.line(115,y+14,R,y+14);
     doc.setFontSize(8);doc.setTextColor(110);doc.text('Reduo GmbH, Oliver Zürcher',L,y+18);doc.text('Bauherrschaft',115,y+18);
   }else{
-    const body=k.ctl.map(r=>[r.c,r.name+(r.ohneKv?' (kein KV-Gewerk)':''),chfPdf(r.kv),r.vg?chfPdf(r.vg):'offen',r.nt?chfPdf(r.nt):'',chfPdf(r.ab),chfPdf(r.prog),(r.dev>=0?'+':'')+chfPdf(r.dev)]);
+    const body=k.ctl.map(r=>[r.c,r.name+(r.ohneKv?' (kein KV-Gewerk)':'')+(r.rest?' (teilweise vergeben)':''),chfPdf(r.kv),r.vg?chfPdf(r.vg):'offen',r.nt?chfPdf(r.nt):'',chfPdf(r.ab),chfPdf(r.prog),(r.dev>=0?'+':'')+chfPdf(r.dev)]);
     body.push(['','Total Gewerke '+k.mwL+' MWST',chfPdf(k.kvT),chfPdf(k.vgT),chfPdf(k.ntT),chfPdf(k.abT),chfPdf(k.progT),(k.progT-k.kvT>=0?'+':'')+chfPdf(k.progT-k.kvT)]);
     doc.autoTable({startY:y,head:[['Gewerk','Arbeit','KV','Vergeben','Nachträge','Abgerechnet','Prognose','Abweichung']],body,theme:'plain',headStyles:head,
       styles:{fontSize:8.5,cellPadding:1.6,lineColor:[220,224,220],lineWidth:{bottom:.1}},
       columnStyles:{0:{cellWidth:17},2:{halign:'right'},3:{halign:'right'},4:{halign:'right'},5:{halign:'right'},6:{halign:'right'},7:{halign:'right'}},margin:{left:L,right:W-R},
       didParseCell:d=>{if(d.section==='head'&&d.column.index>=2)d.cell.styles.halign='right';if(d.section==='body'&&d.row.index===body.length-1){d.cell.styles.fontStyle='bold';d.cell.styles.lineWidth={top:.4};d.cell.styles.lineColor=[20,20,20]}}});
     y=doc.lastAutoTable.finalY+5;doc.setFontSize(8);doc.setTextColor(110);
-    doc.text(doc.splitTextToSize(`Prognose = vergebener Betrag (sonst KV-Betrag) plus freigegebene Nachträge; ist mehr abgerechnet, zählt das Abgerechnete. Alle Beträge ${k.mwL} MWST.`,R-L),L,y);
+    doc.text(doc.splitTextToSize(`Prognose = vergebener Betrag plus KV-Betrag der nicht vergebenen Positionen (ohne Vergabe der ganze KV-Betrag) plus freigegebene Nachträge; ist mehr abgerechnet, zählt das Abgerechnete. Alle Beträge ${k.mwL} MWST.`,R-L),L,y);
     y+=9;if(y>225){doc.addPage();y=20}
     doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(8,48,41);doc.text('Gesamtkosten mit Reserve',L,y);y+=3;doc.setFont('helvetica','normal');
     const sb=[['Gewerke',chfPdf(k.kvT),chfPdf(k.progT)],[`Reserve für Unvorhergesehenes ${p.reserve??10} %`+(k.resUsed?(k.resLeft<0?` (um ${chfPdf(-k.resLeft)} überschritten)`:` (beansprucht: ${chfPdf(k.resUsed)})`):''),chfPdf(k.res),chfPdf(Math.max(k.resLeft,0))]];

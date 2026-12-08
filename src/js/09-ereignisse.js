@@ -7,6 +7,7 @@ document.addEventListener('submit',async ev=>{
     const m=$('#kvMenge').value.trim();
     const d={...(old||{}),pid:S.cur,bkp:$('#kvBkp').value.trim(),text:$('#kvText').value.trim(),menge:m===''?1:pnum(m),einheit:$('#kvEh').value.trim()||'psch',ep:pnum($('#kvEp').value),notiz:$('#kvNote').value.trim(),tag:($('#kvTag')&&$('#kvTag').value)||'',option:!!($('#kvOpt')&&$('#kvOpt').checked),createdAt:old?.createdAt||new Date().toISOString(),
       preisQuelle:S.srcPick&&S.srcPick.text===$('#kvText').value.trim()?S.srcPick.src:(old?.preisQuelle||'')};
+    if(S.srcPick&&S.srcPick.text===d.text)d.preisBasis=S.srcPick.ep;
     S.srcPick=null;delete d.id;
     if(await save('positions',id,d)){S.edit.kv=null;lastFocus='kvBkp';toast(old?'Position gespeichert':'Position hinzugefügt')}}
   if(f.id==='fOf'){const id=S.edit.of||uid();const old=S.offers.find(x=>x.id===id);
@@ -37,6 +38,11 @@ document.addEventListener('change',async ev=>{
     const list=S.positions.filter(x=>x.pid===S.cur&&grpMatch(x,code)&&(x.tag||'')!==tag);let n=0;
     for(const x of list){const d={...x,tag};delete d.id;if(await save('positions',x.id,d))n++}
     const tn=tag?(S.tags.find(z=>z.id===tag)||{}).name:'';toast(n?(tag?`${n} ${n===1?'Position':'Positionen'} als «${tn}» markiert`:`Markierung bei ${n} ${n===1?'Position':'Positionen'} entfernt`):'Keine Änderung nötig');render();return}
+  if(t.classList.contains('dkCk')){const p=cur(),o=S.offers.find(z=>z.id===t.dataset.of);if(!p||!o)return;const c=gwOf(p,o.bkp);
+    const ids=S.positions.filter(x=>x.pid===p.id&&!x.option&&gwOf(p,x.bkp)===c).map(x=>x.id);const set=new Set(Array.isArray(o.deckt)?o.deckt.filter(i=>ids.includes(i)):ids);
+    if(t.checked)set.add(t.dataset.pos);else set.delete(t.dataset.pos);
+    const d={...o};delete d.id;if(ids.every(i=>set.has(i)))delete d.deckt;else d.deckt=ids.filter(i=>set.has(i));
+    if(await save('offers',o.id,d))toast('Vergabe angepasst – Prognose neu gerechnet');return}
   if(t.id==='inklCk'){const p=cur();if(!p)return;const d={...p,inklMwst:t.checked};delete d.id;if(await save('projects',p.id,d))toast(t.checked?'Alle Beträge des Projekts gelten als inkl. MWST':'Alle Beträge des Projekts gelten als exkl. MWST');return}
   if(t.id==='pvTags'){const p=cur();if(!p)return;const d={...p,pdfTags:t.checked};delete d.id;if(await save('projects',p.id,d)){p.pdfTags=t.checked;makePdf(PV.kind,true)}return}
   if(t.id==='pdfTagsCk'){const p=cur();const d={...p,pdfTags:t.checked};delete d.id;await save('projects',p.id,d);return}
@@ -63,19 +69,19 @@ document.addEventListener('click',async ev=>{
     if(await save('prices',uid(),{bkp:x.bkp,text:x.text,einheit:x.einheit||'psch',preis:r2((+x.ep||0)/mwF(cur())),quelle:'KV',firma:'',datum:cur()?.datum||today(),projekt:cur()?.name||''}))toast('Preis gemerkt');return}
   if(a==='use-price'){const r=S.prices.find(z=>z.id===id);if(!r)return;
     $('#kvBkp').value=r.bkp||'';$('#kvText').value=r.text||'';setEh($('#kvEh'),r.einheit||'psch');$('#kvEp').value=r.preis==null?'':r2(r.preis*mwF(cur()));
-    S.srcPick={text:r.text,src:[r.firma,dch(r.datum)].filter(Boolean).join(', ')||'Bibliothek'};
+    S.srcPick={text:r.text,src:[r.firma,dch(r.datum)].filter(Boolean).join(', ')||'Bibliothek',ep:r2((+r.preis||0)*mwF(cur()))};
     $('#sugg').hidden=true;$('#kvMenge').focus();$('#kvMenge').select();return}
   if(a==='pr-edit'){S.edit.pr=id;lastFocus='prText';render();return}
   if(a==='pr-cancel'){S.edit.pr=null;render();return}
   if(a==='pr-import'){importPrices();return}
   if(a==='del'||a==='del-proj'){
     if(!b.classList.contains('armed')){b.classList.add('armed');b.dataset.t=b.textContent;b.textContent='Wirklich löschen?';setTimeout(()=>{if(b.isConnected){b.classList.remove('armed');b.textContent=b.dataset.t}},3500);return}
-    if(a==='del'){const c=b.dataset.c,gone=c==='changes'?ntFileIds(S.changes.find(z=>z.id===id)):[];await del(c,id);if(gone.length)dropAssets(gone,{except:z=>z.id===id});
+    if(a==='del'){const c=b.dataset.c,gone=c==='changes'?ntFileIds(S.changes.find(z=>z.id===id)):[];if(!(await del(c,id)))return;if(gone.length)dropAssets(gone,{except:z=>z.id===id});
       if(c==='offers'&&S.prices.some(r=>r.id==='auto-of-'+id))await del('prices','auto-of-'+id);
       if(c==='tags'){let n=0;for(const x of S.positions.filter(z=>z.tag===id)){const d={...x,tag:''};delete d.id;if(await save('positions',x.id,d))n++}toast(n?`Markierung gelöscht und bei ${n} ${n===1?'Position':'Positionen'} entfernt`:'Gelöscht');return}
       toast('Gelöscht');return}
-    const pid=S.cur;const goneP=S.changes.filter(z=>z.pid===pid).flatMap(ntFileIds);for(const c of['positions','offers','invoices','changes'])for(const r of S[c].filter(x=>x.pid===pid))await del(c,r.id);
-    await del('projects',pid);if(goneP.length)dropAssets(goneP,{except:z=>z.pid===pid});S.cur=null;lsSet('kv.cur','');S.tab='kv';toast('Projekt gelöscht');render();return}
+    const pid=S.cur;const goneP=S.changes.filter(z=>z.pid===pid).flatMap(ntFileIds);for(const c of['positions','offers','invoices','changes'])for(const r of S[c].filter(x=>x.pid===pid))if(!(await del(c,r.id))){toast('Projekt nicht vollständig gelöscht – bitte nochmals versuchen');return}
+    if(!(await del('projects',pid)))return;if(goneP.length)dropAssets(goneP,{except:z=>z.pid===pid});S.cur=null;lsSet('kv.cur','');S.tab='kv';toast('Projekt gelöscht');render();return}
   if(a==='mv-up'||a==='mv-down'){b.disabled=true;await movePos(id,a==='mv-up'?-1:1);return}
   if(a==='tag-new'){S.tagNew=true;lastFocus='tagName';render();return}
   if(a==='tag-cancel'){S.tagNew=false;render();return}

@@ -63,7 +63,7 @@ function kvView(p,k){
     const c2=String(x.bkp).slice(0,2);
     if(c2!==g2){g2=c2;g3=null;html+=`<tr class="g1"><td class="mono">${esc(c2)}</td><td colspan="4">${esc(BKP[c2]||'')}</td><td class="num">${chf(sum2(c2))}</td><td class="act">${grpSel(c2)}</td></tr>`}
     if(x.bkp!==g3&&String(x.bkp).length>2){g3=x.bkp;html+=`<tr class="g2"><td class="code">${esc(x.bkp)}</td><td colspan="4">${esc(bkpName(x.bkp))}</td><td class="num">${chf(sum3(x.bkp))}</td><td class="act">${grpSel(x.bkp)}</td></tr>`}
-    html+=`<tr class="pos${tagOf(x)?' tagged':''}"${tagOf(x)?` style="--tc:${col(tagOf(x).color)}"`:''} data-pid="${esc(x.id)}"><td></td><td>${tagChip(x)}${x.text?`<span class="desc">${rich(x.text)}</span>`:''}${x.notiz?`<span class="note">${rich(x.notiz)}</span>`:''}${x.preisQuelle?`<span class="note">Preis aus Bibliothek: ${esc(x.preisQuelle)} (intern, nicht im PDF)</span>`:''}</td><td class="num">${qty(x.menge)}</td><td>${esc(x.einheit||'')}</td><td class="num">${chf(x.ep)}</td><td class="num">${chf(posAmt(x))}</td>
+    html+=`<tr class="pos${tagOf(x)?' tagged':''}"${tagOf(x)?` style="--tc:${col(tagOf(x).color)}"`:''} data-pid="${esc(x.id)}"><td></td><td>${tagChip(x)}${x.text?`<span class="desc">${rich(x.text)}</span>`:''}${x.notiz?`<span class="note">${rich(x.notiz)}</span>`:''}${x.preisQuelle?`<span class="note">${x.preisBasis!=null&&r2(x.preisBasis)!==r2(x.ep)?`Preis angepasst – in der Bibliothek ${chf(x.preisBasis)}: `:'Preis aus Bibliothek: '}${esc(x.preisQuelle)} (intern, nicht im PDF)</span>`:''}</td><td class="num">${qty(x.menge)}</td><td>${esc(x.einheit||'')}</td><td class="num">${chf(x.ep)}</td><td class="num">${chf(posAmt(x))}</td>
       <td class="act">${moveBtns(x)}${rowSel(x)}<button class="btn ghost" data-a="kv-remember" data-id="${esc(x.id)}" title="Preis in die Preisbibliothek übernehmen">Merken</button><button class="btn ghost" data-a="kv-edit" data-id="${esc(x.id)}">Bearbeiten</button><button class="btn ghost danger" data-a="del" data-c="positions" data-id="${esc(x.id)}">Löschen</button></td></tr>`;
   }
   return form+tagBar(p)+`<div class="tw"><table><thead><tr><th>BKP</th><th>Beschrieb</th><th class="num">Menge</th><th>Einh.</th><th class="num">Preis</th><th class="num">Betrag CHF</th><th></th></tr></thead><tbody>${html}</tbody></table></div>
@@ -192,16 +192,19 @@ function renderPrTable(){
     <td class="act"><button class="btn ghost" data-a="pr-edit" data-id="${esc(r.id)}">Bearbeiten</button><button class="btn ghost danger" data-a="del" data-c="prices" data-id="${esc(r.id)}">Löschen</button></td></tr>`).join('')}</tbody></table></div>`}
 async function importPrices(){
   const raw=$('#prImp').value.trim();if(!raw){toast('Erst Zeilen aus Excel einfügen');return}
-  const out=[];
+  const out=[],bad=[];
   for(const line of raw.split(/\r?\n/)){
     const c=line.split(/\t|;/).map(s=>s.trim());if(c.length<4)continue;
-    const pr=pnum(c[3]);if(!pr&&!/^0+([.,]0+)?$/.test(c[3]))continue;
+    if(!/\d/.test(c[3]))continue; /* Kopfzeile */
+    if(!zahlOk(c[3])||!bkpOk(c[0])){bad.push(line);continue}
+    const pr=pnum(c[3]);
     let dat=c[5]||'';const m=dat.match(/^(\d{1,2})\.(\d{1,2})\.(\d{2,4})$/);if(m)dat=`${m[3].length===2?'20'+m[3]:m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
     out.push({bkp:c[0],text:c[1],einheit:c[2]||'psch',preis:pr,quelle:'Import',firma:c[4]||'',datum:dat||today(),projekt:''});
   }
-  if(!out.length){toast('Keine gültigen Zeilen gefunden – 4 Spalten nötig');return}
+  if(!out.length){toast(bad.length?`Keine Zeile importiert – ${bad.length} mit nicht eindeutiger Zahl oder ungültigem BKP`:'Keine gültigen Zeilen gefunden – 4 Spalten nötig');return}
   let n=0;for(const d of out){if(await save('prices',uid(),d))n++}
-  $('#prImp').value='';toast(`${n} Preise importiert`)}
+  /* Abgewiesene Zeilen bleiben zum Korrigieren stehen */
+  $('#prImp').value=bad.join('\n');toast(bad.length?`${n} Preise importiert – ${bad.length} ${bad.length===1?'Zeile':'Zeilen'} nicht übernommen (Zahl nicht eindeutig oder BKP ungültig), bitte korrigieren`:`${n} Preise importiert`)}
 
 /* --- Projektdaten --- */
 function projFields(p){return`
@@ -246,11 +249,12 @@ function ofView(p,k){
     const list=k.offs.filter(o=>gwOf(p,o.bkp)===c).sort((a,b)=>offNet(a)-offNet(b));const kv=r.kv;
     html+=`<tr class="g1"><td class="mono">${esc(c)}</td><td colspan="4">${esc(r.name)}${r.ohneKv?' <span class="pill bad">kein KV-Gewerk</span>':''}</td><td class="num"><span class="pill">KV ${chf(kv)}</span></td><td colspan="2"></td></tr>`;
     if(!list.length){html+=`<tr><td></td><td colspan="7" style="color:var(--muted)">Noch keine Offerte für dieses Gewerk</td></tr>`;continue}
-    list.forEach((o,i)=>{const n=offNet(o),d=kv?(n-kv)/kv*100:null;
+    list.forEach((o,i)=>{const n=offNet(o),teil=o.vergeben&&Array.isArray(o.deckt),kvO=teil?r2(r.pos.filter(x=>o.deckt.includes(x.id)).reduce((a,x)=>a+posAmt(x),0)):kv,d=kvO?(n-kvO)/kvO*100:null;
       html+=`<tr class="pos"><td></td><td>${esc(o.firma)} ${i===0&&list.length>1?'<span class="pill good">günstigste</span>':''} ${o.vergeben?'<span class="pill acc">vergeben</span>':''}<span class="note">${esc(dch(o.datum))}${o.rabatt?` · Rabatt ${esc(o.rabatt)} %`:''}${o.skonto?` · Skonto ${esc(o.skonto)} %`:''}</span></td>
       <td class="num">${chf(o.brutto)}</td><td class="num">${o.rabatt||o.skonto?'−'+chf((+o.brutto||0)-n):''}</td><td></td><td class="num"><b>${chf(n)}</b></td>
       <td class="num">${d==null?'':`<span class="delta ${d>0.05?'bad':d<-0.05?'good':''}">${d>=0?'+':''}${d.toFixed(1)} %</span>`}</td>
-      <td class="act"><button class="btn ghost" data-a="of-award" data-id="${esc(o.id)}">${o.vergeben?'Vergabe aufheben':'Vergeben'}</button><button class="btn ghost" data-a="of-edit" data-id="${esc(o.id)}">Bearbeiten</button><button class="btn ghost danger" data-a="del" data-c="offers" data-id="${esc(o.id)}">Löschen</button></td></tr>`});
+      <td class="act"><button class="btn ghost" data-a="of-award" data-id="${esc(o.id)}">${o.vergeben?'Vergabe aufheben':'Vergeben'}</button><button class="btn ghost" data-a="of-edit" data-id="${esc(o.id)}">Bearbeiten</button><button class="btn ghost danger" data-a="del" data-c="offers" data-id="${esc(o.id)}">Löschen</button></td></tr>`;
+      if(o.vergeben&&r.pos.length>1)html+=`<tr class="deckt"><td></td><td colspan="7"><span class="note">Diese Vergabe deckt ab:</span>${[...r.pos].sort(posCmp).map(x=>`<label class="dk"><input type="checkbox" class="dkCk" data-of="${esc(o.id)}" data-pos="${esc(x.id)}"${!teil||o.deckt.includes(x.id)?' checked':''}> <span class="mono">${esc(x.bkp)}</span> ${esc(plainRich(x.text||bkpName(x.bkp)))} <span class="mono">${chf(posAmt(x))}</span></label>`).join('')}<span class="note">Nicht abgedeckte Positionen bleiben mit ihrem KV-Betrag in der Prognose${teil?` (KV der abgedeckten Positionen: ${chf(kvO)})`:''}.</span></td></tr>`});
   }
   return form+`<div class="tw"><table><thead><tr><th>Gewerk</th><th>Unternehmer</th><th class="num">Offerte</th><th class="num">Abzüge</th><th></th><th class="num">Netto CHF</th><th class="num">zum KV</th><th></th></tr></thead><tbody>${html}</tbody></table></div>
   <p class="kknote">Alle Beträge ${k.mwL} MWST, wie im Kostenvoranschlag dieses Projekts.</p>`;
@@ -279,11 +283,11 @@ function kkView(p,k){
   </form>`;
   if(!k.ctl.length)return form+`<div class="empty"><h2>Noch nichts zu kontrollieren</h2><p>Sobald KV-Positionen, Vergaben und Rechnungen erfasst sind, zeigt diese Übersicht die Prognose pro Gewerk.</p></div>`;
   const lose=k.ctl.filter(r=>r.ohneKv);
-  const rowsH=k.ctl.map(r=>`<tr><td class="code">${esc(r.c)}</td><td>${esc(r.name)}${r.ohneKv?' <span class="pill bad">kein KV-Gewerk</span>':''}</td><td class="num">${chf(r.kv)}</td><td class="num">${r.vg?chf(r.vg):'<span class="pill">offen</span>'}</td><td class="num">${r.nt?chf(r.nt):''}</td><td class="num">${chf(r.ab)}</td><td class="num">${chf(r.open)}</td><td class="num">${chf(r.prog)}</td><td class="num"><span class="delta ${r.dev>0.5?'bad':r.dev<-0.5?'good':''}">${r.dev>=0?'+':''}${chf(r.dev)}</span></td></tr>`).join('');
+  const rowsH=k.ctl.map(r=>`<tr><td class="code">${esc(r.c)}</td><td>${esc(r.name)}${r.ohneKv?' <span class="pill bad">kein KV-Gewerk</span>':''}</td><td class="num">${chf(r.kv)}</td><td class="num">${r.vg?chf(r.vg)+(r.rest?`<span class="note">+ ${chf(r.rest)} KV noch nicht vergeben</span>`:''):'<span class="pill">offen</span>'}</td><td class="num">${r.nt?chf(r.nt):''}</td><td class="num">${chf(r.ab)}</td><td class="num">${chf(r.open)}</td><td class="num">${chf(r.prog)}</td><td class="num"><span class="delta ${r.dev>0.5?'bad':r.dev<-0.5?'good':''}">${r.dev>=0?'+':''}${chf(r.dev)}</span></td></tr>`).join('');
   const inv=[...k.invs].sort((a,b)=>String(b.datum).localeCompare(String(a.datum)));
   return form+(lose.length?`<div class="banner err">${lose.length===1?'Ein Gewerk hat':lose.length+' Gewerke haben'} Offerten, Rechnungen oder Nachträge, aber keine KV-Position (${lose.map(r=>esc(r.c)).join(', ')}). Diese Beträge zählen zusätzlich zur Prognose. Falls sie zu einem bestehenden Gewerk gehören: Eintrag bearbeiten und das Gewerk wählen.</div>`:'')+`<div class="tw"><table><thead><tr><th>Gewerk</th><th>Arbeit</th><th class="num">KV</th><th class="num">Vergeben</th><th class="num">Nachträge</th><th class="num">Abgerechnet</th><th class="num">Offen</th><th class="num">Prognose</th><th class="num">Abweichung</th></tr></thead>
   <tbody>${rowsH}<tr class="total"><td></td><td>Total Gewerke ${k.mwL} MWST</td><td class="num">${chf(k.kvT)}</td><td class="num">${chf(k.vgT)}</td><td class="num">${chf(k.ntT)}</td><td class="num">${chf(k.abT)}</td><td class="num">${chf(k.openT)}</td><td class="num">${chf(k.progT)}</td><td class="num"><span class="delta ${k.progT-k.kvT>0.5?'bad':'good'}">${k.progT-k.kvT>=0?'+':''}${chf(k.progT-k.kvT)}</span></td></tr></tbody></table></div>
-  <p class="kknote">Prognose = vergebener Betrag (sonst KV-Betrag) plus freigegebene Nachträge; ist mehr abgerechnet, zählt das Abgerechnete. Alle Beträge ${k.mwL} MWST.</p>
+  <p class="kknote">Prognose = vergebener Betrag plus KV-Betrag der nicht vergebenen Positionen (ohne Vergabe der ganze KV-Betrag) plus freigegebene Nachträge; ist mehr abgerechnet, zählt das Abgerechnete. Alle Beträge ${k.mwL} MWST.</p>
   ${kkSummary(p,k)}
   <p class="kknote">Freigegebene Nachträge der Art «Unvorhergesehenes» zehren an der Reserve; was übrig bleibt, zählt weiterhin zur Prognose.</p>
   <h3 class="sub">Rechnungen</h3>

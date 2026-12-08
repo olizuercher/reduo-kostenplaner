@@ -4,7 +4,8 @@
    Die Preisbibliothek ist immer exkl. MWST.
    Rundung: Positionsbeträge, Reserve, Honorar, MWST und die Totale des KV liegen auf 5 Rappen.
    Offerten, Rechnungen und Nachträge bleiben auf den Rappen genau, wie sie erfasst sind. */
-const r2=v=>Math.round((+v||0)*100)/100;
+/* auf Rappen; erst auf Hundertstelrappen, damit 1.005 nicht wegen der Gleitkommazahl abgerundet wird */
+const r2=v=>{const n=+v||0;return(n<0?-1:1)*Math.round(Math.round(Math.abs(n)*10000)/100)/100};
 /* auf 5 Rappen; erst auf Zehntelrappen, damit 1.025 nicht wegen der Gleitkommazahl abgerundet wird */
 const r5=v=>{const n=+v||0;return(n<0?-1:1)*Math.round(Math.round(Math.abs(n)*1000)/50)/20};
 /* Total aus einem Betrag im Projektmodus: exkl. MWST, MWST, inkl. MWST; der zu zahlende Betrag liegt auf 5 Rappen */
@@ -17,14 +18,16 @@ function calc(p){
   const inkl=!!p.inklMwst,rate=(+p.mwst||0)/100,f=inkl?1+rate:1;
   const kvTot=totOf(sub+res+hon,inkl,rate),net=kvTot.ex,mw=kvTot.mw,gross=kvTot.inc;
   /* Kostenkontrolle pro Gewerk: KV, Offerten, Rechnungen und Nachträge treffen sich im selben Gewerk, auch wenn die BKP-Codes verschieden fein sind */
-  const G=new Map(),g=c=>{if(!G.has(c))G.set(c,{c,kv:0,vg:0,nt:0,ab:0,nPos:0,nAll:0,nOf:0,defs:new Set()});return G.get(c)};
-  for(const x of allPos){const r=g(gwOf(p,x.bkp));r.nAll++;r.defs.add(gwKey(x.bkp));if(!x.option){r.kv=r2(r.kv+posAmt(x));r.nPos++}}
-  for(const o of offs){const r=g(gwOf(p,o.bkp));r.nOf++;if(o.vergeben)r.vg+=offNet(o)}
+  const G=new Map(),g=c=>{if(!G.has(c))G.set(c,{c,kv:0,vg:0,nt:0,ab:0,nPos:0,nAll:0,nOf:0,defs:new Set(),pos:[],cov:new Set(),all:false});return G.get(c)};
+  for(const x of allPos){const r=g(gwOf(p,x.bkp));r.nAll++;r.defs.add(gwKey(x.bkp));if(!x.option){r.kv=r2(r.kv+posAmt(x));r.nPos++;r.pos.push(x)}}
+  /* Eine vergebene Offerte deckt alle KV-Positionen ihres Gewerks ab, ausser sie nennt in «deckt» die Positionen einzeln.
+     Nicht abgedeckte Positionen bleiben mit ihrem KV-Betrag in der Prognose (rest). */
+  for(const o of offs){const r=g(gwOf(p,o.bkp));r.nOf++;if(o.vergeben){r.vg+=offNet(o);if(Array.isArray(o.deckt))o.deckt.forEach(id=>r.cov.add(id));else r.all=true}}
   for(const i of invs)g(gwOf(p,i.bkp)).ab+=+i.betrag||0;
   let used=0;
   for(const n of nts)if(n.status==='freigegeben'){g(gwOf(p,n.bkp)).nt+=+n.betrag||0;if(n.art==='Unvorhergesehenes')used+=+n.betrag||0}
   const all=[...G.values()].sort((a,b)=>bkpCmp(a.c,b.c));
-  for(const r of all){r.name=gwName(p,r.c,r.defs);r.base=(r.vg>0?r.vg:r.kv)+r.nt;r.prog=Math.max(r.base,r.ab);r.dev=r.prog-r.kv;r.open=Math.max(r.base-r.ab,0);r.ohneKv=r.nAll===0}
+  for(const r of all){r.name=gwName(p,r.c,r.defs);r.rest=r.vg>0&&!r.all?r2(r.pos.filter(x=>!r.cov.has(x.id)).reduce((a,x)=>a+posAmt(x),0)):0;r.base=(r.vg>0?r.vg+r.rest:r.kv)+r.nt;r.prog=Math.max(r.base,r.ab);r.dev=r.prog-r.kv;r.open=Math.max(r.base-r.ab,0);r.ohneKv=r.nAll===0}
   const ctl=all.filter(r=>r.nPos>0||r.nOf>0||r.vg||r.ab||r.nt);
   const T=k=>r2(ctl.reduce((a,x)=>a+x[k],0));
   const kvT=T('kv'),progT=T('prog'),resUsed=r2(Math.max(0,used)),resLeft=r2(res-resUsed);

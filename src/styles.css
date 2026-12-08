@@ -225,3 +225,5 @@ select.gwPick+input{margin-top:4px}
 .form{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:14px}
 .lead,.steps{color:var(--muted);font-size:13.5px;max-width:80ch;margin:0 0 12px}
 .ronote{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent,#e2b007);border-radius:6px;padding:9px 12px;margin:0 0 14px;font-size:13.5px}
+tr.deckt td{background:var(--surface-2);padding-top:4px}
+.dk{display:flex;gap:8px;align-items:baseline;font-size:13px;padding:2px 0;cursor:pointer}.dk input{accent-color:var(--accent);width:auto}.dk .mono{color:var(--muted)}
