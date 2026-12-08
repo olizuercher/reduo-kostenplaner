@@ -149,7 +149,7 @@ function lbTable(doc,y,items){
   return doc.lastAutoTable.finalY}
 function lbPage(doc,p,code,list){
   const lab=asLabel(p,code,list);let y=pdfHead(doc,'Leistungsbeschrieb / Offertanfrage','BKP '+lab.codes+' '+lab.name);
-  y=metaTable(doc,y,[['Objekt',p.adresse||p.name],['Projekt',p.adresse?p.name:''],['Vorhaben',plainRich(p.beschrieb||'')],['Bauherr',p.bauherr],['Bauleitung','Reduo GmbH, Oliver Zürcher, 079 794 57 36, oliver.zuercher@reduo.ch'],['Offerteingabe bis',p.asFrist?dch(p.asFrist)+', an die Bauleitung':'nach Vereinbarung'],['Ausführung',p.asAusf],['Besichtigung',p.asBesich??'nach Vereinbarung mit der Bauleitung']]);
+  y=metaTable(doc,y,[['Objekt',p.adresse||p.name],['Projekt',p.adresse?p.name:''],['Vorhaben',plainRich(p.beschrieb||'')],['Bauherr',p.bauherr],['Bauleitung',['Reduo GmbH',blOf(p).name,blOf(p).tel,blOf(p).mail].join(', ')],['Offerteingabe bis',p.asFrist?dch(p.asFrist)+', an die Bauleitung':'nach Vereinbarung'],['Ausführung',p.asAusf],['Besichtigung',p.asBesich??'nach Vereinbarung mit der Bauleitung']]);
   const intro=(p.asIntro||{})[code];if(intro&&intro.trim()){y=drawRich(doc,intro,20,y+1,170,9,4.2)+2}
   let n=0;const items=list.filter(x=>!x.lbSkip).map(x=>({x,nr:code+'.'+(++n)}));
   const main=items.filter(i=>!i.x.option),opt=items.filter(i=>i.x.option);
@@ -199,7 +199,7 @@ async function makeNtPdf(id,preview){const p=cur();const x=S.changes.find(z=>z.i
   if(st!=='offen'&&x.freigabeDatum){doc.setTextColor(90);doc.text(`${st==='freigegeben'?'Freigegeben':'Abgelehnt'} am ${dch(x.freigabeDatum)}${x.freigabeVon?' – '+x.freigabeVon:''}`,20,y+1);doc.setTextColor(20);y+=6}
   y+=4;doc.text('Bemerkungen:',20,y);doc.setLineWidth(.2);doc.setDrawColor(120);doc.line(44,y+0.5,190,y+0.5);doc.line(20,y+8,190,y+8);
   y+=26;doc.line(20,y,85,y);doc.line(115,y,190,y);doc.setFontSize(8);doc.setTextColor(110);doc.text('Ort, Datum – Reduo GmbH, Bauleitung',20,y+4);doc.text('Ort, Datum – Unterschrift Bauherrschaft',115,y+4);
-  doc.setFontSize(8.5);doc.setTextColor(90);doc.text('Bitte unterschrieben retournieren an Reduo GmbH, oliver.zuercher@reduo.ch',20,y+12);
+  doc.setFontSize(8.5);doc.setTextColor(90);doc.text('Bitte unterschrieben retournieren an Reduo GmbH, '+blOf(p).mail,20,y+12);
   if(fotos.length){toast('Fotos werden ins PDF eingefügt …');doc.addPage();let fy=pdfHead(doc,'Fotodokumentation','Nachtrag Nr. '+(x.nr??'')+(x.titel?' – '+x.titel:''));let col=0,rowH=0;
     for(let i=0;i<fotos.length;i++){let im;try{im=await imgData(fotos[i].id)}catch(e){continue}
       let w=82,h=w*im.h/im.w;if(h>100){h=100;w=h*im.w/im.h}

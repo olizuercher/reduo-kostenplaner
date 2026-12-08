@@ -150,8 +150,9 @@ const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''
 function matchPrices(q,bkp,limit){
   const toks=norm(q).split(/\s+/).filter(t=>t.length>1);const b=String(bkp||'').trim();
   let list=S.prices.filter(r=>{const hay=norm([r.bkp,r.text,bkpName(r.bkp),r.firma,r.projekt,r.notiz,r.einheit].join(' '));return toks.every(t=>hay.includes(t))});
-  if(!toks.length&&b)list=S.prices.filter(r=>String(r.bkp).startsWith(b));
-  list.sort((x,y)=>(b&&String(y.bkp).startsWith(b))-(b&&String(x.bkp).startsWith(b))||String(y.datum||'').localeCompare(String(x.datum||'')));
+  const nah=r=>{const c=String(r.bkp||'');return!!b&&(c.startsWith(b)||(c.length>=3&&b.startsWith(c)))};
+  if(!toks.length&&b)list=S.prices.filter(nah);
+  list.sort((x,y)=>nah(y)-nah(x)||(String(y.bkp)===b)-(String(x.bkp)===b)||String(y.datum||'').localeCompare(String(x.datum||'')));
   return limit?list.slice(0,limit):list}
 const srcPill=r=>`<span class="pill${r.quelle==='Vergabe'||r.quelle==='Schlussrechnung'?' good':''}">${esc(r.quelle||'Manuell')}</span>`;
 function showSugg(){
@@ -219,10 +220,15 @@ function projFields(p){return`
   <label>MWST %<input id="pdMwst" inputmode="decimal" value="${esc(p.mwst??8.1)}"></label>
   <label>Unvorhergesehenes %<input id="pdRes" inputmode="decimal" value="${esc(p.reserve??10)}"></label>
   <label>Honorar / Bauleitung %<input id="pdHon" inputmode="decimal" value="${esc(p.honorar??0)}"></label>
+  <label>Bauleitung (Name, erscheint in den PDFs)<input id="pdBl" value="${esc(blOf(p).name)}"></label>
+  <label>Bauleitung Telefon<input id="pdBlTel" value="${esc(blOf(p).tel)}"></label>
+  <label class="wide">Bauleitung E-Mail<input id="pdBlMail" type="email" value="${esc(blOf(p).mail)}"></label>
   <label class="wide"><span class="lrow">Projektbeschrieb / Grundlagen (erscheint im PDF)${fmtBtns('pdBesch')}</span><textarea id="pdBesch">${esc(p.beschrieb||'')}</textarea></label>
   <label class="wide"><span class="lrow">Vorbehalte (erscheint im PDF)${fmtBtns('pdVorb')}</span><textarea id="pdVorb">${esc(p.vorbehalte??'Preise exkl. Bewilligungsgebühren, sofern nicht aufgeführt. Grundlage: Begehung und Angaben Bauherrschaft. Mehr- und Minderkosten aus Unvorhergesehenem bleiben vorbehalten.')}</textarea></label>`}
 function readProjFields(){return{name:$('#pdName').value.trim(),nr:$('#pdNr').value.trim(),datum:$('#pdDatum').value,bauherr:$('#pdBauherr').value.trim(),adresse:$('#pdAdresse').value.trim(),
-  genauigkeit:$('#pdGen').value,mwst:pnum($('#pdMwst').value),reserve:pnum($('#pdRes').value),honorar:pnum($('#pdHon').value),beschrieb:$('#pdBesch').value,vorbehalte:$('#pdVorb').value}}
+  genauigkeit:$('#pdGen').value,mwst:pnum($('#pdMwst').value),reserve:pnum($('#pdRes').value),honorar:pnum($('#pdHon').value),beschrieb:$('#pdBesch').value,vorbehalte:$('#pdVorb').value,blName:$('#pdBl').value.trim(),blTel:$('#pdBlTel').value.trim(),blMail:$('#pdBlMail').value.trim()}}
+/* Bauleitung des Projekts für die PDFs; ohne Angabe gilt der bisherige Stand */
+function blOf(p){p=p||{};return{name:p.blName||'Oliver Zürcher',tel:p.blTel||'079 794 57 36',mail:p.blMail||'oliver.zuercher@reduo.ch'}}
 function pdView(p){return`<form class="form" id="fPd">${projFields(p)}<div class="wide"><button class="btn primary" type="submit">Projektdaten speichern</button></div></form>
   <div class="danger-zone" style="border-top:0;margin-top:20px;padding-top:0"><span>Kopie dieses KV als Variante anlegen (alle Positionen, ohne Offerten und Rechnungen).</span><button class="btn" data-a="dup-proj">Als Variante kopieren</button></div>
   <div class="danger-zone"><span>Projekt mit allen Positionen, Offerten, Rechnungen und Nachträgen löschen. Das lässt sich nur aus einer Sicherung rückgängig machen${lsGet('kv.lastBackup')?' (letzte auf diesem Gerät: '+esc(dch(lsGet('kv.lastBackup').slice(0,10)))+')':' – auf diesem Gerät gibt es noch keine'}.</span><button class="btn danger" data-a="del-proj">Projekt löschen</button></div>`}

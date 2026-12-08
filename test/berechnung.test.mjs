@@ -86,3 +86,14 @@ test('Teilvergabe: nicht abgedeckte Positionen bleiben mit dem KV-Betrag in der 
   k.setze(p, { positions: [...pos, { bkp: '252', menge: 1, ep: 999, option: true }], offers: [{ bkp: '25', brutto: 1, vergeben: false, deckt: [] }, { bkp: '25', brutto: 20000, vergeben: true, deckt: ['positions0'] }] });
   r = k.calc(p).row('25'); eq(r.prog, 45000);
 });
+test('Preisvorschläge: gröberer BKP der Bibliothek passt zum feineren BKP der Position', () => {
+  k.S.prices = [{ id: 'a', bkp: '281', text: 'Platten verlegen', datum: '2026-06-16' }, { id: 'b', bkp: '281.6', text: 'Platten Material', datum: '2026-01-01' },
+                { id: 'c', bkp: '285', text: 'Decke streichen', datum: '2026-06-01' }, { id: 'd', bkp: '28', text: 'zu grob', datum: '2026-06-01' }];
+  assert.deepEqual(k.matchPrices('', '281.6').map(r => r.id), ['b', 'a']);
+  assert.deepEqual(k.matchPrices('', '281').map(r => r.id), ['a', 'b']);
+  assert.deepEqual(k.matchPrices('platten', '').map(r => r.id).sort(), ['a', 'b']);
+  assert.deepEqual(k.matchPrices('streichen', '281.6').map(r => r.id), ['c']);
+});
+test('Bauleitung: ohne Angabe im Projekt gilt der bisherige Stand', () => {
+  assert.equal(k.blOf({}).name, 'Oliver Zürcher'); assert.equal(k.blOf({ blName: 'Robin Tobler' }).name, 'Robin Tobler'); assert.equal(k.blOf({ blName: 'X' }).tel, '079 794 57 36');
+});

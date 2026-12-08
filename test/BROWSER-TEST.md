@@ -16,6 +16,12 @@ Ablauf, Stand 08.12.2026 ohne Fehler durchgelaufen:
 10. Erinnerung an die Sicherung erscheint mit Positionen und lässt sich für heute wegklicken
 11. MWST-Häkchen: erster Klick ändert nichts und zeigt die Rückfrage, zweiter Klick stellt um (57'671.35 -> 53'350.00)
 12. Variante kopieren und Projekt aus Vorlage: alle Positionen da, kein Hinweis «unvollständig»
+13. Rechnung erfassen – Kostenkontrolle zeigt Abgerechnet und Offen
+14. Nachtrag mit Foto erfassen, PDF-Vorschau hat 2 Seiten (mit Fotodokumentation)
+15. Unterschrift ablegen – Nachtrag wird freigegeben und zählt in der Prognose
+16. Leistungsbeschriebe «alle Gewerke» als PDF-Vorschau (eine Seite pro Gewerk)
+17. Preisvorschlag erscheint beim Tippen des BKP
+18. Sicherung (JSON): Datei wird erzeugt, die Plattform fragt nach dem Speichern
 
-Noch nicht abgedeckt: unterbrochenes Kopieren, fehlgeschlagenes Löschen, Preis aus Bibliothek übernehmen und anpassen, Rechnung, Nachtrag mit Foto und Unterschrift,
-PDFs Leistungsbeschrieb und Nachtrag, Sicherung herunterladen/zurückspielen, Excel-Import.
+Noch nicht abgedeckt: Excel-Export, Wiederherstellen aus einer Sicherung, fehlgeschlagenes Löschen,
+unterbrochenes Kopieren, Ansicht mit echten Projektdaten.

@@ -3,7 +3,7 @@ import vm from 'node:vm';
 import fs from 'node:fs';
 import path from 'node:path';
 const src = path.join(import.meta.dirname, '..', 'src', 'js');
-const MODULE = ['01-bkp-daten.js','02-bkp-auswahl.js','03-helfer.js','04-zustand.js','05-berechnung.js','06-gewerke.js','10-eingabepruefung.js','12-rich-text.js'];
+const MODULE = ['01-bkp-daten.js','02-bkp-auswahl.js','03-helfer.js','04-zustand.js','05-berechnung.js','06-gewerke.js','08-ansichten.js','10-eingabepruefung.js','12-rich-text.js'];
 export function laden() {
   const noop = () => {};
   const ctx = vm.createContext({
@@ -11,7 +11,7 @@ export function laden() {
     localStorage: { getItem: () => null, setItem: noop }, Intl, crypto: globalThis.crypto, console, setTimeout, clearTimeout,
   });
   for (const m of MODULE) vm.runInContext(fs.readFileSync(path.join(src, m), 'utf8'), ctx, { filename: m });
-  const api = vm.runInContext('({S,calc,r2,r5,totOf,posAmt,offNet,pnum,chf,gwKey,gwOf,gwMerge,gwSplit,gwName,zahlOk,bkpOk,richTokens,plainRich,bkpName,BKP_CODES,dch})', ctx);
+  const api = vm.runInContext('({S,calc,r2,r5,totOf,posAmt,offNet,pnum,chf,gwKey,gwOf,gwMerge,gwSplit,gwName,zahlOk,bkpOk,richTokens,plainRich,bkpName,BKP_CODES,dch,matchPrices,blOf})', ctx);
   api.setze = (proj, d = {}) => { const S = api.S; S.projects = [proj]; S.cur = proj.id;
     for (const c of ['positions','offers','invoices','changes']) S[c] = (d[c] || []).map((x, i) => ({ id: c + i, pid: proj.id, ...x })); return proj; };
   return api;

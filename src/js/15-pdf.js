@@ -69,7 +69,7 @@ async function makePdf(kind,preview){
     if(y>262){doc.addPage();y=24}
     y+=8;doc.setTextColor(20);doc.setFontSize(9);doc.setDrawColor(120);doc.setLineWidth(.2);
     doc.text('St. Gallen, '+dch(p.datum||today()),L,y);doc.line(L,y+14,L+65,y+14);doc.line(115,y+14,R,y+14);
-    doc.setFontSize(8);doc.setTextColor(110);doc.text('Reduo GmbH, Oliver Zürcher',L,y+18);doc.text('Bauherrschaft',115,y+18);
+    doc.setFontSize(8);doc.setTextColor(110);doc.text('Reduo GmbH, '+blOf(p).name,L,y+18);doc.text('Bauherrschaft',115,y+18);
   }else{
     const body=k.ctl.map(r=>[r.c,r.name+(r.ohneKv?' (kein KV-Gewerk)':'')+(r.rest?' (teilweise vergeben)':''),chfPdf(r.kv),r.vg?chfPdf(r.vg):'offen',r.nt?chfPdf(r.nt):'',chfPdf(r.ab),chfPdf(r.prog),(r.dev>=0?'+':'')+chfPdf(r.dev)]);
     body.push(['','Total Gewerke '+k.mwL+' MWST',chfPdf(k.kvT),chfPdf(k.vgT),chfPdf(k.ntT),chfPdf(k.abT),chfPdf(k.progT),(k.progT-k.kvT>=0?'+':'')+chfPdf(k.progT-k.kvT)]);
