@@ -1,0 +1,1403 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Reduo Kostenplaner</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<script src="lib/jspdf.umd.min.js"></script>
+<script src="lib/jspdf.plugin.autotable.min.js"></script>
+<style>
+@font-face{font-family:"Archivo";font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/archivo.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/plex-mono-400.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:500;font-display:swap;src:url(fonts/plex-mono-500.woff2) format("woff2")}
+@font-face{font-family:"IBM Plex Mono";font-style:normal;font-weight:600;font-display:swap;src:url(fonts/plex-mono-600.woff2) format("woff2")}
+/* Layout: Arbeitsfläche wie ein Kostenplan – Kopfzeile, Kennzahlen, Register, gruppierte BKP-Tabelle */
+:root{
+  --logo:#08302a; --bg:#eef0ed; --surface:#ffffff; --surface-2:#f6f7f5; --ink:#1c2220; --muted:#64706a; --line:#d6dbd7;
+  --accent:#e2b104; --accent-ink:#1c2220; --accent-soft:#fbf1c8;
+  --good:#2b7a4b; --bad:#b4412c; --good-soft:#e2f1e7; --bad-soft:#f8e3de;
+  --f-display:"Archivo","Helvetica Neue",Arial,sans-serif;
+  --f-body:"Archivo","Helvetica Neue",Arial,sans-serif;
+  --f-num:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --logo:#e7ebe8; --bg:#131715; --surface:#1b201e; --surface-2:#222826; --ink:#e7ebe8; --muted:#97a29c; --line:#2f3733;
+  --accent:#f0c419; --accent-ink:#151917; --accent-soft:#3a3214;
+  --good:#5cc289; --bad:#ec7a63; --good-soft:#1b3326; --bad-soft:#3b211b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --logo:#e7ebe8; --bg:#131715; --surface:#1b201e; --surface-2:#222826; --ink:#e7ebe8; --muted:#97a29c; --line:#2f3733;
+  --accent:#f0c419; --accent-ink:#151917; --accent-soft:#3a3214;
+  --good:#5cc289; --bad:#ec7a63; --good-soft:#1b3326; --bad-soft:#3b211b; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.45}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
+.num,.mono{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+.num{text-align:right;white-space:nowrap}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* Kopf */
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding-block:18px 14px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{display:inline-block;height:24px;aspect-ratio:219/64;background:var(--logo);-webkit-mask:url("data:image/png;base64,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") center/contain no-repeat;mask:url("data:image/png;base64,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") center/contain no-repeat}
+.brand b{font-family:var(--f-display);font-weight:800;font-size:20px;letter-spacing:-.01em}
+.brand span{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted)}
+.mark{width:14px;height:14px;background:var(--accent);display:inline-block;transform:translateY(1px);
+  background-image:repeating-linear-gradient(-45deg,transparent 0 4px,var(--accent-ink) 4px 6px);opacity:.95}
+.top .grow{flex:1}
+.projsel{display:flex;gap:8px;align-items:center;min-width:0;flex-wrap:wrap}
+select,input,textarea{background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:7px 9px;min-width:0}
+textarea{width:100%;min-height:70px;resize:vertical}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 2px var(--accent-soft)}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:4px;padding:7px 12px;cursor:pointer;font-weight:600;white-space:nowrap}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{filter:brightness(.96)}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--muted);padding:4px 7px;font-weight:500}
+.btn.ghost:hover{color:var(--ink);background:var(--surface-2)}
+.btn.danger{color:var(--bad)}
+.btn.armed{background:var(--bad);color:#fff;border-color:var(--bad)}
+.btn:disabled{opacity:.5;cursor:default}
+
+/* Projektkopf */
+.phead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;padding-block:22px 16px}
+.phead h1{font-family:var(--f-display);font-weight:800;font-size:clamp(22px,3.2vw,30px);letter-spacing:-.015em;margin:0;text-wrap:balance}
+.phead .meta{color:var(--muted);margin-top:4px;display:flex;flex-wrap:wrap;gap:4px 14px}
+.phead .actions{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line);background:var(--surface);border-radius:6px}
+.kpi{padding:12px 14px;border-left:1px solid var(--line);min-width:0}
+.kpi:first-child{border-left:0}
+.kpi .l{font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted)}
+.kpi .v{font-family:var(--f-num);font-size:clamp(15px,2vw,19px);font-weight:600;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi .s{font-size:12px;color:var(--muted);margin-top:1px}
+.kpi .s.bad{color:var(--bad)} .kpi .s.good{color:var(--good)}
+@media (max-width:720px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi:nth-child(3){border-left:0}.kpi:nth-child(n+3){border-top:1px solid var(--line)}}
+
+/* Register */
+.tabs{display:flex;gap:2px;margin-top:22px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tab{border:0;background:none;padding:10px 14px;cursor:pointer;color:var(--muted);font-weight:600;border-bottom:3px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.tab .c{font-family:var(--f-num);font-size:11px;color:var(--muted);margin-left:5px}
+.panel{padding-top:16px}
+
+/* Erfassung */
+.entry{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:12px;display:grid;gap:8px;
+  grid-template-columns:90px minmax(160px,1fr) 80px 72px 110px auto}
+.entry.offer{grid-template-columns:90px minmax(140px,1fr) 120px 72px 72px 110px auto}
+.entry.inv{grid-template-columns:90px minmax(140px,1fr) 100px 120px 110px 110px auto}
+.entry label{display:flex;flex-direction:column;gap:3px;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);min-width:0}
+.entry label input,.entry label select{text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink);width:100%}
+.entry .go{display:flex;gap:6px;align-items:flex-end}
+.entry.editing{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.entry .hint{grid-column:1/-1;font-size:12px;color:var(--muted)}
+@media (max-width:820px){.entry,.entry.offer,.entry.inv{grid-template-columns:repeat(2,minmax(0,1fr))}.entry .wide{grid-column:1/-1}.entry .go{grid-column:1/-1}}
+
+/* Tabellen */
+.tw{overflow-x:auto;margin-top:14px;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:720px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600;text-align:left;background:var(--surface-2)}
+th.num{text-align:right}
+tr.g1 td{background:var(--surface-2);font-weight:800;font-family:var(--f-display);border-top:2px solid var(--ink);font-size:16px;padding-block:11px}
+tr.g1 td .mono{font-weight:600}
+tr.g2 td{font-weight:700;color:var(--ink);padding-top:12px;font-size:15px}
+tr.pos .desc{display:block;font-weight:600;font-size:14.5px;color:var(--ink)}
+tr.g2 td.code{color:var(--muted)}
+td.code{font-family:var(--f-num);color:var(--muted);width:64px}
+td.act{width:1%;white-space:nowrap;text-align:right}
+tr.pos:hover td{background:var(--surface-2)}
+tr.pos .note{display:block;font-size:12px;color:var(--muted);white-space:pre-line}
+.entry label textarea{text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink);width:100%;min-height:64px;line-height:1.4}
+tr.sum td{font-weight:600}
+tr.total td{font-weight:800;border-top:2px solid var(--ink);border-bottom:0;font-size:15px}
+.pill{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.pill.good{background:var(--good-soft);color:var(--good);border-color:transparent}
+.pill.bad{background:var(--bad-soft);color:var(--bad);border-color:transparent}
+.pill.acc{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.delta.bad{color:var(--bad)} .delta.good{color:var(--good)}
+
+/* Summenblock */
+.sumbox{margin-top:14px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px);gap:16px}
+@media (max-width:820px){.sumbox{grid-template-columns:1fr}}
+.sumbox .note{color:var(--muted);font-size:13px;max-width:60ch}
+.sumtable{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:6px 14px}
+.sumtable div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.sumtable div:last-child{border-bottom:0}
+.sumtable .big{font-weight:800;font-size:16px;border-top:2px solid var(--ink);border-bottom:0;margin-top:2px}
+.sumtable .pct{width:58px;padding:2px 6px;text-align:right;font-family:var(--f-num)}
+
+/* Projektdaten */
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:820px}
+.form label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);font-weight:600}
+.form label input,.form label textarea,.form label select{font-size:14px;color:var(--ink);font-weight:400}
+.form .wide{grid-column:1/-1}
+@media (max-width:600px){.form{grid-template-columns:1fr}}
+.danger-zone{margin-top:28px;padding-top:16px;border-top:1px solid var(--line);display:flex;gap:12px;align-items:center;flex-wrap:wrap;color:var(--muted)}
+
+.empty{padding:36px 20px;text-align:center;color:var(--muted)}
+.empty h2{font-family:var(--f-display);color:var(--ink);margin:0 0 6px;font-size:20px}
+.banner{margin-top:16px;padding:10px 14px;border-radius:6px;background:var(--accent-soft);border:1px solid var(--accent);font-size:13px}
+.banner.err{background:var(--bad-soft);border-color:var(--bad)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:5px;font-weight:600;z-index:20}
+.entry.prf{grid-template-columns:90px minmax(160px,1fr) 72px 110px 150px 140px auto}
+@media (max-width:820px){.entry.prf{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.sugg{grid-column:1/-1;border:1px solid var(--accent);border-radius:5px;background:var(--surface);overflow:hidden}
+.sugg .sh{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding:6px 10px;background:var(--accent-soft)}
+.sugg .si{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:10px;align-items:baseline;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;padding:7px 10px;cursor:pointer}
+.sugg .si:hover,.sugg .si:focus-visible{background:var(--surface-2)}
+.sugg .si .c{color:var(--muted)} .sugg .si small{display:block;color:var(--muted);font-size:12px}
+.sugg .si .p{font-weight:600} .sugg .si .p small{display:inline;font-weight:400}
+.lead{color:var(--muted);max-width:75ch;margin:0 0 12px}
+.imp{margin-top:10px;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.imp summary{cursor:pointer;font-weight:600}
+.imp p{color:var(--muted);font-size:13px;max-width:75ch}
+.imp textarea{font-family:var(--f-num);font-size:12.5px;margin-bottom:8px}
+.prbar{display:flex;gap:12px;align-items:center;margin-top:16px;flex-wrap:wrap}
+.prbar input{flex:1;min-width:200px;max-width:420px}
+.bkpPick{position:fixed;z-index:30;width:min(340px,calc(100vw - 16px));overflow-y:auto;overscroll-behavior:contain;background:var(--surface);border:1px solid var(--line);border-radius:6px;box-shadow:0 10px 28px rgb(0 0 0 / .18)}
+.bkpPick .bp{display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px;width:100%;text-align:left;border:0;background:none;padding:6px 10px;cursor:pointer;font-size:13px;line-height:1.3}
+.bkpPick .bp.h{background:var(--surface-2);font-weight:700;border-top:1px solid var(--line)}
+.bkpPick .bp.s{padding-left:22px;color:var(--muted)}
+.bkpPick .bp .mono{color:var(--muted)}
+.bkpPick .bp.on,.bkpPick .bp:hover{background:var(--accent-soft);color:var(--ink)}
+.lrow{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.fmt{display:inline-flex;gap:4px;flex:none}
+.fmt button{text-transform:none;letter-spacing:0;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:4px;width:26px;height:22px;padding:0;cursor:pointer;font-size:13px;line-height:1}
+.fmt button:hover{border-color:var(--muted);background:var(--surface-2)}
+.opthead{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px}
+.rowTag{margin-right:4px;vertical-align:middle}
+.pv{position:fixed;inset:0;z-index:40;background:color-mix(in srgb,var(--bg) 92%,#000);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.pvbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));background:var(--surface);border-bottom:1px solid var(--line)}
+.pvbar .grow{flex:1}.pvck{display:flex;align-items:center;gap:6px;margin-left:10px;font-size:13px;cursor:pointer}.pvtabs{display:inline-flex;gap:4px;margin-left:8px}.pvtabs .btn.on{border-color:var(--ink);background:var(--surface-2)}
+.pvbody{flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:16px;padding:16px}
+.pvpage{background:#fff;box-shadow:0 2px 14px rgb(0 0 0 / .22);max-width:100%;height:auto!important}
+.pvmsg{color:var(--muted);margin-top:40px;text-align:center;max-width:50ch}
+.mv{display:inline-flex;align-items:center;gap:0;margin-right:4px;vertical-align:middle}
+.grip{cursor:grab;color:var(--muted);font-size:16px;line-height:1;padding:4px 6px;border-radius:4px;user-select:none}.grip:hover{background:var(--surface-2);color:var(--ink)}.grip:active{cursor:grabbing}
+tr.pos.dragging td{opacity:.35}
+tr.pos.drop-before td{box-shadow:inset 0 3px 0 var(--accent)}tr.pos.drop-after td{box-shadow:inset 0 -3px 0 var(--accent)}
+tr.pos.tagged.drop-before td:first-child{box-shadow:inset 4px 0 0 var(--tc),inset 0 3px 0 var(--accent)}tr.pos.tagged.drop-after td:first-child{box-shadow:inset 4px 0 0 var(--tc),inset 0 -3px 0 var(--accent)}.mv .btn{padding:3px 6px;font-size:11px}.mv .btn:disabled{opacity:.25}
+.grpTag{font:400 12px var(--f-body);padding:3px 6px;max-width:170px;color:var(--muted);background:var(--surface)}
+.optrow{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 22px}
+.optrow .tagsel{min-width:200px}
+.tchip{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:600;line-height:1.2;padding:2px 8px;border-radius:999px;margin:0 6px 3px 0;color:var(--tc);background:color-mix(in srgb,var(--tc) 14%,transparent);border:1px solid color-mix(in srgb,var(--tc) 45%,transparent);vertical-align:middle}
+.tchip::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--tc)}
+.tchip.big{font-size:12.5px;padding:3px 9px}
+.tchip .tx{border:0;background:none;color:inherit;cursor:pointer;font-size:14px;line-height:1;padding:0 0 0 2px;opacity:.7}
+.tchip .tx:hover{opacity:1}.tchip .tx.armed{color:var(--bad);opacity:1}
+tr.pos.tagged td:first-child{box-shadow:inset 4px 0 0 var(--tc)}
+.tagbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 4px;margin-top:14px}
+.tagbar .tl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-right:6px}
+.tagbar .pdfck{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);cursor:pointer}
+.muted{color:var(--muted)}
+.tagform{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px;padding:10px;background:var(--surface);border:1px solid var(--line);border-radius:6px}
+.tagform input[type=text],.tagform #tagName{flex:1;min-width:200px}
+.tcols{display:inline-flex;gap:6px}
+.tcol{position:relative;cursor:pointer}.tcol input{position:absolute;opacity:0;inset:0}
+.tcol i{display:block;width:22px;height:22px;border-radius:50%;background:var(--tc);border:2px solid var(--surface);box-shadow:0 0 0 1px var(--line)}
+.tcol input:checked+i{box-shadow:0 0 0 2px var(--ink)}
+.tcol input:focus-visible+i{outline:2px solid var(--accent);outline-offset:2px}
+.optck{flex-direction:row!important;align-items:center;gap:8px!important;text-transform:none!important;letter-spacing:0!important;font-size:13px!important;color:var(--ink)!important;cursor:pointer}
+.optck input{width:auto!important;accent-color:var(--accent)}
+.sub{font-family:var(--f-display);font-size:15px;font-weight:700;margin:26px 0 0}
+@media (prefers-reduced-motion:no-preference){.tab,.btn{transition:color .12s,background .12s,border-color .12s}}
+/* Gewerke, Kostenkontrolle */
+@media (min-width:821px){.entry.offer{grid-template-columns:minmax(160px,240px) minmax(140px,1fr) 120px 72px 72px 110px auto}
+.entry.inv{grid-template-columns:minmax(160px,240px) minmax(140px,1fr) 100px 120px 110px 110px auto}}
+select.gwPick+input{margin-top:4px}
+.kknote{color:var(--muted);font-size:13px;margin-top:8px;max-width:75ch}
+.kksum{max-width:680px}
+.gwtools{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 8px}
+.gwtools select,.gwtools input{font-size:12.5px;padding:4px 6px;color:var(--muted);max-width:260px}
+.kksum .note{display:block;font-size:12px;color:var(--muted)}
+.draftbar{grid-column:1/-1;margin:0;font-size:13px}.draftbar .btn{margin-left:6px;padding:3px 9px}
+/* Ausschreibung und Nachträge */
+.gw{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:14px 16px;margin:14px 0}
+.gwh{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-bottom:10px}
+.gwh h3{margin:0;font-size:16px;flex:1 1 auto}
+.gwh h3 .mono{color:var(--muted);margin-right:8px;font-size:14px}
+.gw textarea.asIntro{width:100%;min-height:48px;border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:var(--surface-2);margin-bottom:8px;resize:vertical}
+.gw tr.skip td{opacity:.45}.gw tr.skip td.act{opacity:1}
+.lbed{width:100%;min-height:96px;border:1px solid var(--accent);border-radius:6px;padding:6px 8px;resize:vertical}
+.ntsum{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.ntsum>div{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:8px 12px;min-width:150px}
+.ntsum .l{font-size:12px;color:var(--muted)}.ntsum .v{font-family:var(--f-num);font-size:16px;font-weight:600}
+.pill.bad{background:var(--bad-soft);color:var(--bad)}
+.steps{color:var(--muted);font-size:13px;max-width:85ch;margin:6px 0 10px}
+.ntf{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-top:4px}
+.ntf figure{position:relative;margin:0;width:110px}
+.ntf img{width:110px;height:82px;object-fit:cover;border-radius:6px;border:1px solid var(--line);display:block;background:var(--surface-2)}
+.ntf figcaption{font-size:11px;color:var(--muted);margin-top:2px}
+.ntf .fx{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.62);color:#fff;cursor:pointer;line-height:22px;padding:0;font-size:15px}
+.ntdoc a{color:var(--good);font-weight:600}
+/* Formulare einheitlich als Karte, wie die Erfassungszeilen */
+.form{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:14px}
+.lead,.steps{color:var(--muted);font-size:13.5px;max-width:80ch;margin:0 0 12px}
+.ronote{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent,#e2b007);border-radius:6px;padding:9px 12px;margin:0 0 14px;font-size:13.5px}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><i class="logo" role="img" aria-label="Reduo"></i><span>Kostenplaner</span></div>
+    <div class="grow"></div>
+    <div class="projsel">
+      <select id="projSelect" aria-label="Projekt wählen"></select>
+      <button class="btn" id="newProj">Neues Projekt</button>
+    </div>
+  </header>
+  <main id="app"><div class="empty"><h2>Projekte werden geladen</h2><p>Einen Moment.</p></div></main>
+</div>
+<datalist id="bkpList"></datalist>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+/* ---------- BKP-Gliederung (Kurzbezeichnungen) ---------- */
+const BKP = {
+ "0":"Grundstück","1":"Vorbereitungsarbeiten","2":"Gebäude","3":"Betriebseinrichtungen","4":"Umgebung","5":"Baunebenkosten","9":"Ausstattung",
+ "10":"Bestandesaufnahmen, Baugrunduntersuchungen","11":"Räumungen, Terrainvorbereitungen","12":"Sicherungen, Provisorien","13":"Gemeinsame Baustelleneinrichtung","15":"Anpassungen an Erschliessungsleitungen","17":"Spezielle Fundationen",
+ "20":"Baugrube","21":"Rohbau 1","22":"Rohbau 2","23":"Elektroanlagen","24":"Heizung, Lüftung, Klima","25":"Sanitäranlagen","26":"Transportanlagen","27":"Ausbau 1","28":"Ausbau 2","29":"Honorare",
+ "41":"Roh- und Ausbauarbeiten Umgebung","42":"Gartenanlagen","44":"Installationen Umgebung","46":"Kleinere Trassenbauten",
+ "51":"Bewilligungen, Gebühren","52":"Muster, Modelle, Vervielfältigungen","53":"Versicherungen","55":"Bauherrenleistungen","56":"Übrige Baunebenkosten","58":"Rückstellungen, Reserven",
+ "90":"Möbel","92":"Textilien","93":"Geräte, Apparate",
+ "101":"Bestandesaufnahmen","112":"Abbrüche","113":"Demontagen","114":"Rodungen","121":"Sicherung vorhandener Anlagen","122":"Provisorien","131":"Baustelleneinrichtung","135":"Provisorische Installationen","151":"Anpassung Kanalisation","152":"Anpassung Werkleitungen",
+ "201":"Baugrubenaushub","211":"Baumeisterarbeiten","212":"Montagebau in Beton","213":"Montagebau in Stahl","214":"Holzbauarbeiten","216":"Natur- und Kunststeinarbeiten",
+ "221":"Fenster, Aussentüren, Tore","222":"Spenglerarbeiten","224":"Bedachungsarbeiten","225":"Spezielle Dichtungen und Dämmungen","226":"Fassadenputze","227":"Äussere Oberflächenbehandlungen","228":"Äussere Abschlüsse, Sonnenschutz",
+ "230":"Elektroanlagen","231":"Apparate Starkstrom","232":"Starkstrominstallationen","233":"Leuchten und Lampen","236":"Schwachstrominstallationen","238":"Bauprovisorien Elektro",
+ "240":"HLK-Anlagen","242":"Wärmeerzeugung","243":"Wärmeverteilung","244":"Lüftungsanlagen","245":"Klimaanlagen",
+ "250":"Sanitäranlagen","251":"Allgemeine Sanitärapparate","253":"Sanitäre Ver- und Entsorgungsapparate","254":"Sanitärleitungen","258":"Kücheneinrichtungen",
+ "261":"Aufzüge",
+ "271":"Gipserarbeiten","272":"Metallbauarbeiten","273":"Schreinerarbeiten","275":"Schliessanlagen","277":"Elementwände",
+ "281":"Bodenbeläge","282":"Wandbeläge, Wandbekleidungen","283":"Deckenbekleidungen","285":"Innere Oberflächenbehandlungen","286":"Bauaustrocknung","287":"Baureinigung",
+ "291":"Architekt / Bauleitung","292":"Bauingenieur","293":"Elektroingenieur","294":"HLK-Ingenieur","295":"Sanitäringenieur","296":"Spezialisten",
+ "411":"Baumeisterarbeiten Umgebung","421":"Gärtnerarbeiten","463":"Belagsarbeiten",
+ "511":"Bewilligungen, Baugespann","512":"Anschlussgebühren","524":"Vervielfältigungen, Plankopien","531":"Bauzeitversicherungen","561":"Bewachung, Baureklame","568":"Baureklame",
+ "583":"Reserve für Unvorhergesehenes","901":"Möbel"
+};
+/* Vollständige Gliederung BKP 1 und 2 (Vorbereitungsarbeiten, Gebäude) */
+Object.assign(BKP,{
+ "10":"Bestandesaufnahmen, Baugrunduntersuchungen","100":"Übergangsposition","101":"Bestandesaufnahmen","102":"Baugrunduntersuchungen","103":"Grundwassererhebungen",
+ "11":"Räumungen, Terrainvorbereitungen","111":"Rodungen","112":"Abbrüche","113":"Demontagen","114":"Erdbewegungen","115":"Bohr- und Schneidarbeiten",
+ "12":"Sicherungen, Provisorien","121":"Sicherung vorhandener Anlagen","122":"Provisorien","123":"Unterfangungen","124":"Instandsetzungsarbeiten",
+ "13":"Gemeinsame Baustelleneinrichtung","131":"Abschrankungen","132":"Zufahrten, Plätze","133":"Büro Bauleitung","134":"Unterkünfte, Verpflegungseinrichtungen","135":"Provisorische Installationen","136":"Kosten für Energie, Wasser und dgl.","137":"Provisorische Abschlüsse und Abdeckungen","138":"Bauabfälle Sortierung",
+ "14":"Anpassungen an bestehende Bauten","141":"Terraingestaltung, Rohbau 1","142":"Rohbau 2","143":"Elektroanlagen","144":"Heizungs-, Lüftungs-, Klima- und Kälteanlagen","145":"Sanitäranlagen","146":"Transportanlagen","147":"Ausbau 1","148":"Ausbau 2",
+ "15":"Anpassungen an bestehende Erschliessungsleitungen","151":"Erdarbeiten","152":"Kanalisationsleitungen","153":"Elektroleitungen","154":"Heizungs-, Lüftungs-, Klima-, Kälteleitungen","155":"Sanitärleitungen","156":"Nebenarbeiten",
+ "16":"Anpassungen an bestehende Verkehrsanlagen","161":"Strassen","162":"Bahn","163":"Schiff",
+ "17":"Spezielle Fundationen, Baugrubensicherung, Grundwasserabdichtung","171":"Pfähle","172":"Baugrubenabschlüsse","173":"Aussteifungen","174":"Anker","175":"Grundwasserabdichtungen","176":"Wasserhaltung","177":"Baugrundverbesserungen","178":"Nebenarbeiten",
+ "19":"Honorare","190":"Übergangsposition","191":"Architekt","192":"Bauingenieur","193":"Elektroingenieur","194":"HLK-Ingenieur","195":"Sanitäringenieur","196":"Spezialisten",
+ "20":"Baugrube","201":"Baugrubenaushub",
+ "21":"Rohbau 1","211":"Baumeisterarbeiten","211.1":"Gerüste","212":"Montagebau in Beton und vorfabriziertem Mauerwerk","213":"Montagebau in Stahl","214":"Montagebau in Holz","215":"Montagebau als Leichtkonstruktionen","216":"Natur- und Kunststeinarbeiten","217":"Schutzraumabschlüsse",
+ "22":"Rohbau 2","221":"Fenster, Aussentüren, Tore","222":"Spenglerarbeiten","223":"Blitzschutz","224":"Bedachungsarbeiten","225":"Spezielle Dichtungen und Dämmungen","226":"Fassadenputze","227":"Äussere Oberflächenbehandlungen","228":"Äussere Abschlüsse, Sonnenschutz",
+ "23":"Elektroanlagen","231":"Apparate Starkstrom","232":"Starkstrominstallationen","233":"Leuchten und Lampen","234":"Energieverbraucher","235":"Apparate Schwachstrom","236":"Schwachstrominstallationen","237":"Gebäudeautomation","238":"Bauprovisorien",
+ "24":"Heizungs-, Lüftungs-, Klimaanlagen","241":"Zulieferung Energieträger, Lagerung","242":"Wärmeerzeugung","243":"Wärmeverteilung","244":"Lüftungsanlagen","245":"Klimaanlagen","246":"Kälteanlagen","247":"Spezialanlagen","248":"Dämmungen HLK-Installationen",
+ "25":"Sanitäranlagen","251":"Allgemeine Sanitärapparate","252":"Spezielle Sanitärapparate","253":"Sanitäre Ver- und Entsorgungsapparate","254":"Sanitärleitungen","255":"Dämmungen Sanitärinstallationen","256":"Sanitärinstallationselemente","257":"Elektro- und Pneumatiktafeln","258":"Kücheneinrichtungen",
+ "26":"Transportanlagen","261":"Aufzüge","262":"Fahrtreppen, Fahrsteige","263":"Fassadenreinigungsanlagen","264":"Sonstige Förderanlagen","265":"Hebeeinrichtungen","266":"Parkieranlagen",
+ "27":"Ausbau 1","271":"Gipserarbeiten","272":"Metallbauarbeiten","273":"Schreinerarbeiten","274":"Spezialverglasungen (innen)","275":"Schliessanlagen","276":"Innere Abschlüsse","277":"Elementwände",
+ "28":"Ausbau 2","281":"Bodenbeläge","281.0":"Unterlagsböden","281.1":"Fugenlose Bodenbeläge","281.2":"Bodenbeläge in Kunststoffen, Textilien","281.4":"Bodenbeläge in Naturstein","281.5":"Bodenbeläge in Kunststein","281.6":"Bodenbeläge Plattenarbeiten","281.7":"Bodenbeläge in Holz","281.8":"Doppelböden",
+ "282":"Wandbeläge, Wandbekleidungen","282.0":"Fugenlose Wandbeläge","282.1":"Tapezierarbeiten","282.2":"Wandverkleidungen in Naturstein","282.3":"Wandverkleidungen in Kunststein","282.4":"Wandbeläge Plattenarbeiten","282.5":"Wandverkleidung in Holz und Holzwerkstoffen","282.6":"Wandverkleidung in Kunststoffen, Textilien",
+ "283":"Deckenbekleidungen","283.1":"Deckenverkleidungen in Metall","283.2":"Deckenverkleidungen in Gips","283.3":"Deckenverkleidungen in Mineralfasern","283.4":"Deckenverkleidungen in Holz und Holzwerkstoffen","283.5":"Deckenverkleidungen in Kunststoffen, Textilien","283.6":"Deckenverkleidungen Metall, Paneele, Lamellen","283.7":"Deckenverkleidungen Metall, Raster",
+ "284":"Hafnerarbeiten","285":"Innere Oberflächenbehandlungen","286":"Bauaustrocknung","287":"Baureinigung","288":"Gärtnerarbeiten (Gebäude)",
+ "29":"Honorare","291":"Architekt","292":"Bauingenieur","293":"Elektroingenieur","294":"HLK-Ingenieur","295":"Sanitäringenieur","296":"Spezialisten","296.0":"Geometer","296.2":"Innenarchitekt","296.3":"Bauphysiker","296.4":"Akustiker","296.5":"Landschaftsarchitekt","298":"Gebäudeautomationsingenieur",
+ "4":"Umgebung",
+ "40":"Terraingestaltung","401":"Erdbewegungen",
+ "41":"Roh- und Ausbauarbeiten (Umgebung)","411":"Baumeisterarbeiten (Umgebung)",
+ "42":"Gartenanlagen","421":"Gärtnerarbeiten","422":"Einfriedungen","423":"Ausstattungen, Geräte",
+ "44":"Installationen (Umgebung)","443":"Elektroanlagen (Umgebung)","445":"Sanitäranlagen (Umgebung)",
+ "45":"Erschliessung durch Leitungen (innerhalb Grundstück)","451":"Erdarbeiten","452":"Kanalisationsleitungen","453":"Elektroleitungen","455":"Sanitärleitungen",
+ "46":"Kleinere Trassenbauten (Wege, Plätze, Parkplätze)",
+ "49":"Honorare (Umgebung)","491":"Architekt","492":"Bauingenieur","496":"Landschaftsarchitekt, Spezialisten",
+ "58":"Rückstellungen, Reserven","583":"Reserven für Unvorhergesehenes"
+});
+const bkpKey=c=>c.replace('.',':');
+const BKP_CODES=Object.keys(BKP).filter(c=>c.length>=2&&(c[0]==='1'||c[0]==='2'||c[0]==='4'||c==='58'||c==='583')).sort((a,b)=>bkpKey(a).localeCompare(bkpKey(b)));
+
+/* BKP-Auswahlliste */
+const pick=document.createElement('div');pick.className='bkpPick';pick.hidden=true;pick.setAttribute('role','listbox');document.body.appendChild(pick);
+let pickFor=null,pickIdx=0,pickList=[];
+function bkpMatches(q){
+  const n=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+  q=n(q).trim();if(!q)return BKP_CODES;
+  if(/^[\d.]+$/.test(q))return BKP_CODES.filter(c=>c.startsWith(q)||q.startsWith(c)&&c.length===2);
+  return BKP_CODES.filter(c=>n(BKP[c]).includes(q)||n(BKP[c.slice(0,2)]).includes(q))}
+function drawPick(){
+  pick.innerHTML=pickList.map((c,i)=>`<button type="button" tabindex="-1" class="bp${c.length===2?' h':c.includes('.')?' s':''}${i===pickIdx?' on':''}" data-code="${c}"><span class="mono">${c}</span><span>${esc(BKP[c])}</span></button>`).join('');
+  const on=pick.querySelector('.on');if(on)on.scrollIntoView({block:'nearest'})}
+function openPick(inp){
+  pickFor=inp;pickList=bkpMatches(inp.value);
+  const exact=pickList.indexOf(inp.value.trim());pickIdx=exact>=0?exact:0;
+  if(!pickList.length){pick.hidden=true;return}
+  const r=inp.getBoundingClientRect();
+  pick.style.left=Math.max(8,Math.min(r.left,innerWidth-348))+'px';
+  const below=innerHeight-r.bottom-12,above=r.top-12;
+  if(below<220&&above>below){pick.style.top='';pick.style.bottom=(innerHeight-r.top+4)+'px';pick.style.maxHeight=Math.min(380,above)+'px'}
+  else{pick.style.bottom='';pick.style.top=(r.bottom+4)+'px';pick.style.maxHeight=Math.max(160,Math.min(380,below))+'px'}
+  pick.hidden=false;drawPick()}
+function choosePick(c){if(!pickFor)return;pickFor.value=c;pick.hidden=true;pickFor.dispatchEvent(new Event('input',{bubbles:true}))}
+pick.addEventListener('mousedown',e=>{e.preventDefault();const b=e.target.closest('[data-code]');if(b)choosePick(b.dataset.code)});
+document.addEventListener('focusin',e=>{if(!noPick&&e.target.classList&&e.target.classList.contains('bkpIn'))openPick(e.target)});
+document.addEventListener('focusout',e=>{if(e.target===pickFor)setTimeout(()=>{if(document.activeElement!==pickFor)pick.hidden=true},0)});
+document.addEventListener('input',e=>{if(e.isTrusted&&e.target.classList&&e.target.classList.contains('bkpIn'))openPick(e.target)});
+document.addEventListener('keydown',e=>{
+  if(!e.target.classList||!e.target.classList.contains('bkpIn'))return;
+  if(pick.hidden){if(e.key==='ArrowDown'){openPick(e.target);e.preventDefault()}return}
+  if(e.key==='ArrowDown'){pickIdx=Math.min(pickIdx+1,pickList.length-1);drawPick();e.preventDefault()}
+  else if(e.key==='ArrowUp'){pickIdx=Math.max(pickIdx-1,0);drawPick();e.preventDefault()}
+  else if(e.key==='Enter'){if(pickList[pickIdx]){choosePick(pickList[pickIdx]);e.preventDefault()}else pick.hidden=true}
+  else if(e.key==='Escape'||e.key==='Tab'){pick.hidden=true}});
+window.addEventListener('resize',()=>{pick.hidden=true});
+document.addEventListener('scroll',e=>{if(!pick.contains(e.target))pick.hidden=true},true);
+const bkpName=c=>BKP[c]||BKP[String(c).slice(0,2)]||BKP[String(c).slice(0,1)]||'';
+
+/* ---------- Helfer ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf=new Intl.NumberFormat('de-CH',{minimumFractionDigits:2,maximumFractionDigits:2});
+const nf0=new Intl.NumberFormat('de-CH',{maximumFractionDigits:3});
+const chf=v=>nf.format(Math.round((+v||0)*100)/100);
+const chfPdf=v=>chf(v).replace(/[’’]/g,"'");
+const qty=v=>v===''||v==null?'':nf0.format(+v);
+const pnum=v=>{if(v==null)return 0;const s=String(v).replace(/[−–]/g,'-').replace(/[’'\s]/g,'').replace(',','.');const n=parseFloat(s);return isFinite(n)?n:0};
+const today=()=>new Date().toISOString().slice(0,10);
+const dch=d=>{if(!d)return'';const[y,m,t]=String(d).split('-');return t?`${t}.${m}.${y}`:d};
+const uid=()=>(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2));
+/* Betrag einer Position: Menge × Preis, auf 5 Rappen gerundet */
+const posAmt=p=>r5((p.menge===''||p.menge==null?1:+p.menge||0)*(+p.ep||0));
+const offNet=o=>r2((+o.brutto||0)*(1-(+o.rabatt||0)/100)*(1-(+o.skonto||0)/100));
+function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2200)}
+function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+
+const col=c=>/^#[0-9a-fA-F]{3,8}$/.test(String(c))?c:'#888888';
+/* ---------- Zustand ---------- */
+const S={db:null,dl:null,ready:{projects:false,positions:false,offers:false,invoices:false,prices:false,tags:false,changes:false},err:null,
+  projects:[],positions:[],offers:[],invoices:[],prices:[],tags:[],changes:[],tagNew:false,cur:lsGet('kv.cur'),tab:lsGet('kv.tab')||'kv',edit:{kv:null,of:null,iv:null,pr:null,nt:null,lb:null},newMode:false,stale:false,prQ:''};
+
+function cur(){return S.projects.find(p=>p.id===S.cur)||null}
+function rows(coll){return S[coll].filter(r=>r.pid===S.cur)}
+
+/* ---------- Berechnung ---------- */
+/* Alle Beträge eines Projekts (Positionen, Offerten, Rechnungen, Nachträge) gelten im Projektmodus:
+   inkl. MWST, wenn «Preise sind inkl. MWST erfasst» gesetzt ist, sonst exkl. MWST.
+   Die Preisbibliothek ist immer exkl. MWST.
+   Rundung: Positionsbeträge, Reserve, Honorar, MWST und die Totale des KV liegen auf 5 Rappen.
+   Offerten, Rechnungen und Nachträge bleiben auf den Rappen genau, wie sie erfasst sind. */
+const r2=v=>Math.round((+v||0)*100)/100;
+/* auf 5 Rappen; erst auf Zehntelrappen, damit 1.025 nicht wegen der Gleitkommazahl abgerundet wird */
+const r5=v=>{const n=+v||0;return(n<0?-1:1)*Math.round(Math.round(Math.abs(n)*1000)/50)/20};
+/* Total aus einem Betrag im Projektmodus: exkl. MWST, MWST, inkl. MWST; der zu zahlende Betrag liegt auf 5 Rappen */
+function totOf(v,inkl,rate){if(inkl){const inc=r5(v),ex=r2(inc/(1+rate));return{ex,mw:r2(inc-ex),inc}}const ex=r5(v),mw=r5(ex*rate);return{ex,mw,inc:r2(ex+mw)}}
+function mwF(p){return p&&p.inklMwst?1+(+p.mwst||0)/100:1}
+function calc(p){
+  const allPos=rows('positions'), pos=allPos.filter(x=>!x.option), opts=allPos.filter(x=>x.option), offs=rows('offers'), invs=rows('invoices'), nts=rows('changes');
+  const sub=r2(pos.reduce((a,x)=>a+posAmt(x),0));
+  const res=r5(sub*(+p.reserve||0)/100), hon=r5(sub*(+p.honorar||0)/100);
+  const inkl=!!p.inklMwst,rate=(+p.mwst||0)/100,f=inkl?1+rate:1;
+  const kvTot=totOf(sub+res+hon,inkl,rate),net=kvTot.ex,mw=kvTot.mw,gross=kvTot.inc;
+  /* Kostenkontrolle pro Gewerk: KV, Offerten, Rechnungen und Nachträge treffen sich im selben Gewerk, auch wenn die BKP-Codes verschieden fein sind */
+  const G=new Map(),g=c=>{if(!G.has(c))G.set(c,{c,kv:0,vg:0,nt:0,ab:0,nPos:0,nAll:0,nOf:0,defs:new Set()});return G.get(c)};
+  for(const x of allPos){const r=g(gwOf(p,x.bkp));r.nAll++;r.defs.add(gwKey(x.bkp));if(!x.option){r.kv=r2(r.kv+posAmt(x));r.nPos++}}
+  for(const o of offs){const r=g(gwOf(p,o.bkp));r.nOf++;if(o.vergeben)r.vg+=offNet(o)}
+  for(const i of invs)g(gwOf(p,i.bkp)).ab+=+i.betrag||0;
+  let used=0;
+  for(const n of nts)if(n.status==='freigegeben'){g(gwOf(p,n.bkp)).nt+=+n.betrag||0;if(n.art==='Unvorhergesehenes')used+=+n.betrag||0}
+  const all=[...G.values()].sort((a,b)=>bkpCmp(a.c,b.c));
+  for(const r of all){r.name=gwName(p,r.c,r.defs);r.base=(r.vg>0?r.vg:r.kv)+r.nt;r.prog=Math.max(r.base,r.ab);r.dev=r.prog-r.kv;r.open=Math.max(r.base-r.ab,0);r.ohneKv=r.nAll===0}
+  const ctl=all.filter(r=>r.nPos>0||r.nOf>0||r.vg||r.ab||r.nt);
+  const T=k=>r2(ctl.reduce((a,x)=>a+x[k],0));
+  const kvT=T('kv'),progT=T('prog'),resUsed=r2(Math.max(0,used)),resLeft=r2(res-resUsed);
+  return{inkl,rate,f,mwL:inkl?'inkl.':'exkl.',pos,opts,optT:r2(opts.reduce((a,x)=>a+posAmt(x),0)),offs,invs,sub,res,hon,net,mw,gross,
+    ctl,row:c=>G.get(c),gws:all.filter(r=>r.nAll>0).map(r=>({c:r.c,name:r.name})),
+    kvT,vgT:T('vg'),abT:T('ab'),progT,openT:T('open'),nts,ntT:T('nt'),
+    resUsed,resLeft,totKv:r2(sub+res+hon),totProg:r2(progT+Math.max(resLeft,0)+hon),ex:v=>v/f,inc:v=>v/f*(1+rate),tot:v=>totOf(v,inkl,rate)};
+}
+
+/* ---------- Gewerke: Gruppierung der BKP-Codes, pro Projekt anpassbar ---------- */
+/* Standard: 23–26 zweistellig (Küche 258 für sich), 281.x einzeln, sonst dreistellig.
+   Abweichungen stehen im Projekt: gwMap {BKP-Code oder Gewerk → Gewerk}, gwNames {Gewerk → Bezeichnung}. */
+function gwKey(b){const s=String(b||'').trim();if(/^258/.test(s))return'258';if(/^2[3-6]/.test(s))return s.slice(0,2);if(/^28\d\.\d/.test(s))return s.slice(0,5);return s.length>=3?s.slice(0,3):s}
+function gwOf(p,b){const m=(p&&p.gwMap)||{},s=String(b||'').trim();if(m[s]!=null)return m[s];const k=gwKey(s);return m[k]!=null?m[k]:k}
+const bkpCmp=(a,b)=>bkpKey(String(a)).localeCompare(bkpKey(String(b)));
+function gwDefs(key,defs){const d=[...(defs||[])].sort(bkpCmp);return d.length>1?[...(d.includes(key)?[key]:[]),...d.filter(c=>c!==key)]:[key]}
+function gwName(p,key,defs){const own=((p&&p.gwNames)||{})[key];if(own&&String(own).trim())return String(own).trim();
+  return gwDefs(key,defs).map(c=>bkpName(c)).filter(Boolean).join(' / ')}
+function gwCodes(key,defs){return gwDefs(key,defs).join(' / ')}
+function gwMerge(p,from,to){const m={...(p.gwMap||{})};
+  for(const x of S.positions)if(x.pid===p.id&&gwOf(p,x.bkp)===from)m[String(x.bkp).trim()]=to;
+  for(const k in m)if(m[k]===from)m[k]=to;
+  m[from]=to;if(m[to]!=null&&m[to]!==to)delete m[to];return m}
+function gwSplit(p,bkp){return{...(p.gwMap||{}),[String(bkp).trim()]:String(bkp).trim()}}
+/* Auswahl des Gewerks in den Formularen für Offerten, Rechnungen und Nachträge */
+function gwField(pre,p,k,val){const cur=val?gwOf(p,val):'';const other=!k.gws.length||(!!val&&!k.gws.some(g=>g.c===cur));
+  return `<label>Gewerk<select id="${pre}Gw" class="gwPick" required><option value="">– wählen –</option>${k.gws.map(g=>`<option value="${esc(g.c)}"${!other&&g.c===cur?' selected':''}>${esc(g.c+' · '+g.name)}</option>`).join('')}<option value="__bkp"${other?' selected':''}>Anderes BKP …</option></select>
+    <input id="${pre}Bkp" class="bkpIn" autocomplete="off" aria-label="BKP" placeholder="BKP, z. B. 211" value="${esc(other?(val||''):'')}"${other?' required':' hidden'}></label>`}
+function gwRead(pre){const s=$('#'+pre+'Gw');if(!s)return'';return s.value==='__bkp'?$('#'+pre+'Bkp').value.trim():s.value}
+function gwSync(){document.querySelectorAll('select.gwPick').forEach(s=>{const i=document.getElementById(s.id.replace(/Gw$/,'Bkp'));if(!i)return;const on=s.value==='__bkp';i.hidden=!on;i.required=on})}
+document.addEventListener('change',async ev=>{const t=ev.target;if(!t.classList)return;
+  if(t.classList.contains('gwPick')){gwSync();if(t.value==='__bkp'){const i=document.getElementById(t.id.replace(/Gw$/,'Bkp'));if(i)i.focus()}return}
+  const p=cur();if(!p)return;
+  if(t.classList.contains('gwMerge')&&t.value){t.disabled=true;if(await saveProj({gwMap:gwMerge(p,t.dataset.code,t.value)}))toast('Gewerke zusammengelegt');return}
+  if(t.classList.contains('gwSplit')&&t.value){t.disabled=true;if(await saveProj({gwMap:gwSplit(p,t.value)}))toast('BKP '+t.value+' ist jetzt ein eigenes Gewerk');return}
+  if(t.classList.contains('gwName')){const n={...(p.gwNames||{})};if(t.value.trim())n[t.dataset.code]=t.value.trim();else delete n[t.dataset.code];if(await saveProj({gwNames:n}))toast('Bezeichnung gespeichert');return}
+});
+document.addEventListener('click',async ev=>{const b=ev.target.closest&&ev.target.closest('[data-a="gw-reset"]');if(!b)return;
+  if(!b.classList.contains('armed')){b.classList.add('armed');b.dataset.t=b.textContent;b.textContent='Wirklich zurücksetzen?';setTimeout(()=>{if(b.isConnected){b.classList.remove('armed');b.textContent=b.dataset.t}},3500);return}
+  if(await saveProj({gwMap:{},gwNames:{}}))toast('Standard-Gruppierung wiederhergestellt')});
+
+/* ---------- Datenbank ---------- */
+async function boot(){
+  const [db,dlc]=await Promise.all([claude.use('db'),claude.use('downloads')]);
+  S.db=db;S.dl=dlc;
+  claude.use('user').then(async u=>{try{if(u&&u.can&&(await u.can('data.write'))===false){S.ro=true;render()}}catch(e){}});
+  if(!db){S.err='Die Projektdaten sind in dieser Ansicht nicht erreichbar. Öffne den Kostenplaner angemeldet in claude.ai.';render();return}
+  const timer=setTimeout(()=>{S.stale=true;render()},10000);
+  ['projects','positions','offers','invoices','prices','tags','changes'].forEach(c=>{
+    db.collection(c).onSnapshot(snap=>{
+      S[c]=snap.docs.map(d=>({id:d.id,...d.data()}));
+      if(!snap.metadata.fromCache){S.ready[c]=true;if(Object.values(S.ready).every(Boolean)){clearTimeout(timer);S.stale=false}}
+      if(c==='projects'){S.projects.sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+        if(!cur()&&S.projects.length)S.cur=S.projects[0].id}
+      if(c==='prices'&&S.tab==='pr'&&document.activeElement&&document.activeElement.id==='prQ'){renderPrTable();return}
+      render();
+    },e=>{clearTimeout(timer);S.err='Daten konnten nicht geladen werden ('+e.code+'). Lade die Seite später neu.';render()});
+  });
+}
+const isObj=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+function lostKeys(o,n){for(const k in o){if(!(k in n))return true;if(isObj(o[k])&&isObj(n[k])&&lostKeys(o[k],n[k]))return true}return false}
+/* Schreibt bei bestehenden Datensätzen nur die geänderten Felder. So überschreibt ein zweites offenes Fenster keine fremden Änderungen. */
+async function save(coll,id,data){
+  const pc=pendingClear;pendingClear=null;const ref=S.db.collection(coll).doc(id);
+  try{const old=(S[coll]||[]).find(x=>x.id===id);
+    if(!old)await ref.set(data);
+    else{const patch={};for(const k in data)if(bkStable(data[k])!==bkStable(old[k]))patch[k]=data[k];
+      const gone=Object.keys(old).filter(k=>k!=='id'&&!(k in data));
+      const deep=Object.keys(patch).some(k=>isObj(old[k])&&isObj(patch[k])&&lostKeys(old[k],patch[k]));
+      if(gone.length||deep){const snap=await ref.get();const next={...((snap&&snap.exists&&snap.data())||{}),...patch};for(const k of gone)delete next[k];await ref.set(next)}
+      else if(Object.keys(patch).length){try{await ref.update(patch)}catch(e){if(e&&e.code==='invalid_argument')await ref.set(data);else throw e}}}
+    if(pc)clearDraft(pc);return true}
+  catch(e){toast(e&&e.code==='invalid_argument'?'Speichern nicht möglich: keine Schreibrechte oder ungültige Daten':e&&e.code==='quota_exceeded'?'Speichern nicht möglich: Speicher ist voll':'Speichern fehlgeschlagen – bitte nochmals versuchen');return false}
+}
+async function del(coll,id){try{await S.db.collection(coll).doc(id).delete()}catch(e){toast('Löschen fehlgeschlagen')}}
+
+/* ---------- Rendering ---------- */
+let lastFocus=null;
+function renderInner(){
+  if(typeof pick!=='undefined')pick.hidden=true;
+  const app=$('#app');
+  const sel=$('#projSelect');
+  sel.innerHTML=S.projects.length?S.projects.map(p=>`<option value="${esc(p.id)}"${p.id===S.cur?' selected':''}>${esc((p.nr?p.nr+' · ':'')+p.name)}</option>`).join(''):'<option>Noch kein Projekt</option>';
+  sel.disabled=!S.projects.length;
+  if(S.err){app.innerHTML=`<div class="banner err">${esc(S.err)}</div>`;return}
+  if(S.newMode){app.innerHTML=newProjectView();return}
+  const p=cur();
+  if(!p){
+    const loading=!S.ready.projects;
+    app.innerHTML=`<div class="empty"><h2>${loading?'Projekte werden geladen':'Noch keine Projekte'}</h2>
+      <p>${loading?(S.stale?'Die Daten sind noch nicht erreichbar. Prüfe die Verbindung.':'Einen Moment.'):'Lege ein Projekt an oder beschreibe Claude im Chat, was gebaut wird – Claude füllt den KV hier ein.'}</p>
+      ${loading?'':'<p><button class="btn primary" data-a="new">Erstes Projekt anlegen</button></p>'}</div>`;return}
+  const k=calc(p);
+  const devPct=k.kvT?((k.progT-k.kvT)/k.kvT*100):0;
+  app.innerHTML=`
+  ${S.stale?'<div class="banner">Verbindung langsam – angezeigte Zahlen sind eventuell nicht aktuell.</div>':''}
+  ${p.beispiel?'<div class="banner">Beispielprojekt mit erfundenen Zahlen. Unter «Projektdaten» kannst du es löschen.</div>':''}
+  <section class="phead">
+    <div><h1>${esc(p.name)}</h1>
+      <div class="meta">${p.nr?`<span class="mono">${esc(p.nr)}</span>`:''}${p.adresse?`<span>${esc(p.adresse)}</span>`:''}${p.bauherr?`<span>Bauherr: ${esc(p.bauherr)}</span>`:''}<span>Stand ${dch(p.datum)||'–'}</span><span>Genauigkeit ${esc(p.genauigkeit||'±10 %')}</span></div></div>
+    <div class="actions"><button class="btn" data-a="prev-kv">Vorschau</button><button class="btn primary" data-a="pdf-kv">KV als PDF</button><button class="btn" data-a="pdf-kk">Kostenstand als PDF</button></div>
+  </section>
+  <section class="kpis" aria-label="Kennzahlen">
+    <div class="kpi"><div class="l">KV inkl. MWST</div><div class="v">${chf(k.gross)}</div><div class="s">${k.pos.length} Positionen${k.opts.length?` · ${k.opts.length} Optionen`:''}</div></div>
+    <div class="kpi"><div class="l">Vergeben ${k.mwL}</div><div class="v">${chf(k.vgT)}</div><div class="s">${k.ctl.filter(r=>r.vg>0).length} von ${k.ctl.filter(r=>r.nPos>0).length} Gewerken</div></div>
+    <div class="kpi"><div class="l">Abgerechnet ${k.mwL}</div><div class="v">${chf(k.abT)}</div><div class="s">${k.kvT?Math.round(k.abT/k.kvT*100):0} % vom KV</div></div>
+    <div class="kpi"><div class="l">Prognose ${k.mwL}</div><div class="v">${chf(k.progT)}</div><div class="s ${devPct>0.05?'bad':devPct<-0.05?'good':''}">${devPct>=0?'+':''}${devPct.toFixed(1)} % zum KV</div></div>
+  </section>
+  <nav class="tabs" role="tablist">
+    ${[['kv','Kostenvoranschlag',k.pos.length],['as','Ausschreibung',''],['of','Offertvergleich',k.offs.length],['na','Nachträge',k.nts.length||''],['kk','Kostenkontrolle',k.invs.length],['pr','Preisbibliothek',S.prices.length],['pd','Projektdaten',''],['bk','Sicherung','']].map(([id,l,c])=>`<button class="tab" role="tab" aria-selected="${S.tab===id}" data-tab="${id}">${l}${c!==''?`<span class="c">${c}</span>`:''}</button>`).join('')}
+  </nav>
+  <section class="panel">${S.tab==='kv'?kvView(p,k):S.tab==='of'?ofView(p,k):S.tab==='kk'?kkView(p,k):S.tab==='pr'?prView():S.tab==='as'?asView(p,k):S.tab==='na'?ntView(p,k):S.tab==='bk'?bkView():pdView(p)}</section>`;
+  if(S.tab==='pr')renderPrTable();
+  if(lastFocus){const el=document.getElementById(lastFocus);if(el)el.focus();lastFocus=null}
+}
+
+/* --- KV --- */
+function kvView(p,k){
+  const e=S.edit.kv?[...k.pos,...k.opts].find(x=>x.id===S.edit.kv):null;
+  const form=`<form class="entry${e?' editing':''}" id="fKv" autocomplete="off">
+    <label>BKP<input id="kvBkp" class="bkpIn" autocomplete="off" inputmode="numeric" required value="${esc(e?.bkp||'')}" placeholder="211"></label>
+    <label class="wide"><span class="lrow">Beschrieb (optional)${fmtBtns('kvText')}</span><input id="kvText" value="${esc(e?.text||'')}" placeholder="z. B. Wanddurchbruch Küche inkl. Sturz"></label>
+    <label>Menge<input id="kvMenge" inputmode="decimal" value="${esc(e?.menge??'')}" placeholder="1"></label>
+    <label>Einheit${ehSel('kvEh',e?.einheit||'psch')}</label>
+    <label>Preis CHF<input id="kvEp" inputmode="decimal" required value="${esc(e?.ep??'')}" placeholder="0.00"></label>
+    <div class="go"><button class="btn primary" type="submit">${e?'Speichern':'Hinzufügen'}</button>${e?'<button class="btn" type="button" data-a="kv-cancel">Abbrechen</button>':''}</div>
+    <div class="sugg" id="sugg" hidden></div>
+    <label class="wide" style="grid-column:1/-1"><span class="lrow">Notiz (optional, mehrere Zeilen)${fmtBtns('kvNote')}</span><textarea id="kvNote" rows="3" placeholder="z. B.&#10;EG / UG&#10;– Abbruch Wände, Böden, Plättli&#10;– Entsorgung">${esc(e?.notiz||'')}</textarea></label>
+    <div class="optrow"><label class="tagsel">Markierung<select id="kvTag"><option value="">– keine –</option>${S.tags.map(t=>`<option value="${esc(t.id)}"${e?.tag===t.id?' selected':''}>${esc(t.name)}</option>`).join('')}</select></label>
+    <label class="optck"><input type="checkbox" id="kvOpt"${e?.option?' checked':''}> Als <b>Option</b> erfassen (erscheint separat, nicht im Total)</label></div>
+    ${S.prices.length?'<div class="hint">Tipp: Beim Tippen im Beschrieb erscheinen passende Preise aus deiner Preisbibliothek.</div>':''}
+  </form>`;
+  if(!k.pos.length&&!k.opts.length)return form+`<div class="empty"><h2>Noch keine Positionen</h2><p>Erfasse die erste Position oben – oder schreib Claude im Chat, was gemacht wird.</p></div>`;
+  const sorted=[...k.pos].sort(posCmp);
+  let html='',g2=null,g3=null;
+  const sum2=c=>sorted.filter(x=>String(x.bkp).slice(0,2)===c).reduce((a,x)=>a+posAmt(x),0);
+  const sum3=c=>sorted.filter(x=>x.bkp===c).reduce((a,x)=>a+posAmt(x),0);
+  for(const x of sorted){
+    const c2=String(x.bkp).slice(0,2);
+    if(c2!==g2){g2=c2;g3=null;html+=`<tr class="g1"><td class="mono">${esc(c2)}</td><td colspan="4">${esc(BKP[c2]||'')}</td><td class="num">${chf(sum2(c2))}</td><td class="act">${grpSel(c2)}</td></tr>`}
+    if(x.bkp!==g3&&String(x.bkp).length>2){g3=x.bkp;html+=`<tr class="g2"><td class="code">${esc(x.bkp)}</td><td colspan="4">${esc(bkpName(x.bkp))}</td><td class="num">${chf(sum3(x.bkp))}</td><td class="act">${grpSel(x.bkp)}</td></tr>`}
+    html+=`<tr class="pos${tagOf(x)?' tagged':''}"${tagOf(x)?` style="--tc:${col(tagOf(x).color)}"`:''} data-pid="${esc(x.id)}"><td></td><td>${tagChip(x)}${x.text?`<span class="desc">${rich(x.text)}</span>`:''}${x.notiz?`<span class="note">${rich(x.notiz)}</span>`:''}${x.preisQuelle?`<span class="note">Preis aus Bibliothek: ${esc(x.preisQuelle)} (intern, nicht im PDF)</span>`:''}</td><td class="num">${qty(x.menge)}</td><td>${esc(x.einheit||'')}</td><td class="num">${chf(x.ep)}</td><td class="num">${chf(posAmt(x))}</td>
+      <td class="act">${moveBtns(x)}${rowSel(x)}<button class="btn ghost" data-a="kv-remember" data-id="${esc(x.id)}" title="Preis in die Preisbibliothek übernehmen">Merken</button><button class="btn ghost" data-a="kv-edit" data-id="${esc(x.id)}">Bearbeiten</button><button class="btn ghost danger" data-a="del" data-c="positions" data-id="${esc(x.id)}">Löschen</button></td></tr>`;
+  }
+  return form+tagBar(p)+`<div class="tw"><table><thead><tr><th>BKP</th><th>Beschrieb</th><th class="num">Menge</th><th>Einh.</th><th class="num">Preis</th><th class="num">Betrag CHF</th><th></th></tr></thead><tbody>${html}</tbody></table></div>
+  <div class="sumbox"><div class="note">Alle Preise ${k.inkl?'inkl.':'exkl.'} MWST. <label class="pdfck" style="display:inline-flex;margin:0 0 6px"><input type="checkbox" id="inklCk"${p.inklMwst?' checked':''}> Preise sind inkl. MWST erfasst</label> <span class="muted">(gilt auch für Offerten, Rechnungen und Nachträge)</span><br>Unvorhergesehenes und Honorar werden in Prozent der Positionssumme gerechnet; die Sätze lassen sich rechts direkt ändern.</div>
+  <div class="sumtable">
+    <div><span>Summe Positionen${k.inkl?' inkl. MWST':''}</span><span class="num">${chf(k.sub)}</span></div>
+    <div><span>Unvorhergesehenes <input class="pct" id="pReserve" data-f="reserve" value="${esc(p.reserve??10)}"> %</span><span class="num">${chf(k.res)}</span></div>
+    <div><span>Honorar / Bauleitung <input class="pct" id="pHon" data-f="honorar" value="${esc(p.honorar??0)}"> %</span><span class="num">${chf(k.hon)}</span></div>
+    <div><span><b>Total exkl. MWST</b></span><span class="num"><b>${chf(k.net)}</b></span></div>
+    <div><span>${k.inkl?'enthaltene ':''}MWST <input class="pct" id="pMwst" data-f="mwst" value="${esc(p.mwst??8.1)}"> %</span><span class="num">${chf(k.mw)}</span></div>
+    <div class="big"><span>Total inkl. MWST</span><span class="num">${chf(k.gross)}</span></div>
+  </div></div>${optsTable(k)}${tagSummary(k)}`;
+}
+const TAG_COLORS=['#2b8a57','#2f6fd1','#e07b16','#7b4fd0','#d0453a','#c9a100','#1a9aa0','#8a5a3c'];
+const posKey=x=>x.ord!=null?+x.ord:(Date.parse(x.createdAt||'')||0)/1e6;
+function posCmp(a,b){return String(a.bkp).localeCompare(String(b.bkp))||posKey(a)-posKey(b)||String(a.createdAt||'').localeCompare(String(b.createdAt||''))}
+function sibs(x){return S.positions.filter(z=>z.pid===x.pid&&String(z.bkp)===String(x.bkp)&&!!z.option===!!x.option).sort(posCmp)}
+function moveBtns(x){const sb=sibs(x);if(sb.length<2)return'';const i=sb.findIndex(z=>z.id===x.id);
+  return `<span class="mv"><span class="grip" draggable="true" data-drag="${esc(x.id)}" title="Mit der Maus ziehen zum Verschieben" aria-hidden="true">⠿</span><button class="btn ghost" data-a="mv-up" data-id="${esc(x.id)}" title="Nach oben schieben" aria-label="Nach oben schieben"${i===0?' disabled':''}>▲</button><button class="btn ghost" data-a="mv-down" data-id="${esc(x.id)}" title="Nach unten schieben" aria-label="Nach unten schieben"${i===sb.length-1?' disabled':''}>▼</button></span>`}
+async function movePos(id,dir){const x=S.positions.find(z=>z.id===id);if(!x)return;const sb=sibs(x);const i=sb.findIndex(z=>z.id===id),j=i+dir;
+  if(j<0||j>=sb.length)return;[sb[i],sb[j]]=[sb[j],sb[i]];await applyOrder(sb)}
+async function applyOrder(sb){for(let k=0;k<sb.length;k++){const z=sb[k];if(z.ord===k*10)continue;const d={...z,ord:k*10};delete d.id;await save('positions',z.id,d)}
+  render()}
+/* Ziehen mit der Maus */
+let dragId=null;
+function clearDrop(){document.querySelectorAll('tr.drop-before,tr.drop-after,tr.dragging').forEach(r=>r.classList.remove('drop-before','drop-after','dragging'))}
+function dropTarget(e){const tr=e.target.closest&&e.target.closest('tr.pos[data-pid]');if(!tr||!dragId||tr.dataset.pid===dragId)return null;
+  const x=S.positions.find(z=>z.id===dragId);if(!x||!sibs(x).some(z=>z.id===tr.dataset.pid))return null;return tr}
+document.addEventListener('dragstart',e=>{const h=e.target.closest&&e.target.closest('[data-drag]');if(!h)return;dragId=h.dataset.drag;
+  const tr=h.closest('tr');try{e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',dragId);if(tr)e.dataTransfer.setDragImage(tr,30,16)}catch(err){}
+  setTimeout(()=>tr&&tr.classList.add('dragging'),0)});
+document.addEventListener('dragover',e=>{const tr=dropTarget(e);if(!tr)return;e.preventDefault();try{e.dataTransfer.dropEffect='move'}catch(err){}
+  const r=tr.getBoundingClientRect(),after=e.clientY>r.top+r.height/2;
+  document.querySelectorAll('tr.drop-before,tr.drop-after').forEach(q=>{if(q!==tr)q.classList.remove('drop-before','drop-after')});
+  tr.classList.toggle('drop-after',after);tr.classList.toggle('drop-before',!after)});
+document.addEventListener('drop',async e=>{const tr=dropTarget(e);if(!tr){clearDrop();return}e.preventDefault();
+  const after=tr.classList.contains('drop-after');const x=S.positions.find(z=>z.id===dragId);const sb=sibs(x).filter(z=>z.id!==dragId);
+  let k=sb.findIndex(z=>z.id===tr.dataset.pid);if(after)k++;sb.splice(k,0,x);dragId=null;clearDrop();await applyOrder(sb)});
+document.addEventListener('dragend',()=>{dragId=null;clearDrop()});
+function grpMatch(x,code){if(code==='__opt')return!!x.option;const b=String(x.bkp);return code.length===2?b.slice(0,2)===code:b===code}
+function grpSel(code){if(!S.tags.length)return'';
+  const ts=[...S.tags].sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+  return `<select class="grpTag" data-grp="${esc(code)}" aria-label="Ganze Gruppe ${esc(code)} markieren" title="Alle Positionen dieser Gruppe markieren"><option value="">Gruppe markieren …</option>${ts.map(t=>`<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('')}<option value="__none">Markierung entfernen</option></select>`}
+function rowSel(x){if(!S.tags.length)return'';const ts=[...S.tags].sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+  return `<select class="rowTag grpTag" data-id="${esc(x.id)}" aria-label="Markierung für diese Position"><option value=""${x.tag?'':' selected'}>Markierung …</option>${ts.map(t=>`<option value="${esc(t.id)}"${x.tag===t.id?' selected':''}>${esc(t.name)}</option>`).join('')}${x.tag?'<option value="__none">Markierung entfernen</option>':''}</select>`}
+function tagOf(x){return x&&x.tag?S.tags.find(t=>t.id===x.tag)||null:null}
+function tagChip(x){const t=tagOf(x);return t?`<span class="tchip" style="--tc:${col(t.color)}">${esc(t.name)}</span>`:''}
+function tagBar(p){
+  const chips=[...S.tags].sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(t=>`<span class="tchip big" style="--tc:${col(t.color)}">${esc(t.name)}<button class="tx" data-a="del" data-c="tags" data-id="${esc(t.id)}" title="Markierung löschen" aria-label="Markierung ${esc(t.name)} löschen">×</button></span>`).join('');
+  const nf=S.tagNew?`<form class="tagform" id="fTag"><input id="tagName" required placeholder="z. B. Eigenleistung oder Firmenname" autocomplete="off">
+    <span class="tcols">${TAG_COLORS.map((c,i)=>`<label class="tcol" style="--tc:${c}"><input type="radio" name="tagCol" value="${c}"${i===(S.tags.length%TAG_COLORS.length)?' checked':''}><i></i></label>`).join('')}</span>
+    <button class="btn primary" type="submit">Anlegen</button><button class="btn" type="button" data-a="tag-cancel">Abbrechen</button></form>`:'';
+  return `<div class="tagbar"><span class="tl">Markierungen</span>${chips||'<span class="muted">noch keine</span>'}<button class="btn ghost" data-a="tag-new">+ Markierung</button>
+    <label class="pdfck"><input type="checkbox" id="pdfTagsCk"${p.pdfTags?' checked':''}> im PDF anzeigen</label></div>${nf}`}
+function tagGroups(list){const m=new Map();for(const x of list){const t=tagOf(x);const key=t?t.id:'';if(!m.has(key))m.set(key,{t,n:0,sum:0});const g=m.get(key);g.n++;g.sum+=posAmt(x)}
+  return [...m.values()].sort((a,b)=>(a.t?0:1)-(b.t?0:1)||b.sum-a.sum)}
+function tagSummary(k){const all=[...k.pos,...k.opts];if(!all.some(x=>tagOf(x)))return'';
+  const g=tagGroups(k.pos),go=tagGroups(k.opts);const keys=new Map();
+  for(const x of g)keys.set(x.t?x.t.id:'',{t:x.t,n:x.n,sum:x.sum,on:0,osum:0});
+  for(const x of go){const key=x.t?x.t.id:'';const r=keys.get(key)||{t:x.t,n:0,sum:0,on:0,osum:0};r.on=x.n;r.osum=x.sum;keys.set(key,r)}
+  const rows=[...keys.values()].sort((a,b)=>(a.t?0:1)-(b.t?0:1)||b.sum-a.sum);
+  return `<h3 class="sub">Zusammenfassung nach Markierung</h3><div class="tw"><table class="tsum"><thead><tr><th>Markierung</th><th class="num">Positionen</th><th class="num">Betrag im Total</th><th class="num">Optionen</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr><td>${r.t?`<span class="tchip big" style="--tc:${col(r.t.color)}">${esc(r.t.name)}</span>`:'<span class="muted">ohne Markierung</span>'}</td><td class="num">${r.n+r.on}</td><td class="num">${chf(r.sum)}</td><td class="num">${r.osum?chf(r.osum):'–'}</td></tr>`).join('')}
+    <tr class="total"><td>Total ${k.inkl?'inkl.':'exkl.'} MWST, ohne Zuschläge</td><td class="num">${all.length}</td><td class="num">${chf(k.sub)}</td><td class="num">${k.optT?chf(k.optT):'–'}</td></tr></tbody></table></div>`}
+function optsTable(k){if(!k.opts.length)return'';
+  const os=[...k.opts].sort(posCmp);
+  return `<div class="opthead"><h3 class="sub">Optionen <span class="pill">nicht im Total enthalten</span></h3>${S.tags.length?grpSel('__opt').replace('Gruppe markieren …','Alle Optionen markieren …'):''}</div><div class="tw"><table><thead><tr><th>BKP</th><th>Beschrieb</th><th class="num">Menge</th><th>Einh.</th><th class="num">Preis</th><th class="num">Betrag CHF</th><th></th></tr></thead><tbody>${os.map(x=>`<tr class="pos${tagOf(x)?' tagged':''}"${tagOf(x)?` style="--tc:${col(tagOf(x).color)}"`:''} data-pid="${esc(x.id)}"><td class="code">${esc(x.bkp)}</td><td>${tagChip(x)}${x.text?`<span class="desc">${rich(x.text)}</span>`:''}${x.notiz?`<span class="note">${rich(x.notiz)}</span>`:''}</td><td class="num">${qty(x.menge)}</td><td>${esc(x.einheit||'')}</td><td class="num">${chf(x.ep)}</td><td class="num">${chf(posAmt(x))}</td>
+    <td class="act">${moveBtns(x)}${rowSel(x)}<button class="btn ghost" data-a="kv-edit" data-id="${esc(x.id)}">Bearbeiten</button><button class="btn ghost danger" data-a="del" data-c="positions" data-id="${esc(x.id)}">Löschen</button></td></tr>`).join('')}<tr class="total"><td></td><td colspan="4">Total Optionen ${k.inkl?'inkl.':'exkl.'} MWST</td><td class="num">${chf(k.optT)}</td><td></td></tr></tbody></table></div>`}
+
+/* --- Einheiten --- */
+const UNITS=['psch','m²','m','m³','Stk','h','kg','l','Woche','Tritt','Sack','Paar','Set'];
+function ehSel(id,val){const v=String(val||'psch');const list=UNITS.includes(v)?UNITS:[v,...UNITS];
+  return `<select id="${id}">${list.map(u=>`<option${u===v?' selected':''}>${esc(u)}</option>`).join('')}</select>`}
+function setEh(el,v){v=String(v||'psch');if(v==='m2')v='m²';if(v==='m3')v='m³';if(v==='St'||v==='Stück')v='Stk';
+  if(![...el.options].some(o=>o.value===v)){const o=document.createElement('option');o.textContent=v;el.prepend(o)}el.value=v}
+
+/* --- Preisbibliothek --- */
+function autoText(bkp){const p=cur(),c=gwOf(p,bkp),pos=S.positions.filter(x=>x.pid===S.cur&&!x.option&&gwOf(p,x.bkp)===c);
+  return (gwName(p,c,new Set(pos.map(x=>gwKey(x.bkp))))||'Arbeiten BKP '+c)+(pos.length===1&&pos[0].text?': '+pos[0].text:'')+(p?.name?' ('+p.name+')':'')}
+function autoPrice(o){return{bkp:o.bkp,text:autoText(o.bkp),einheit:'psch',preis:r2((+o.brutto||0)/mwF(cur())),quelle:'Vergabe',firma:o.firma,datum:o.datum||today(),projekt:cur()?.name||'',notiz:'Offertbetrag ohne Rabatt/Skonto, exkl. MWST',auto:true}}
+const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+function matchPrices(q,bkp,limit){
+  const toks=norm(q).split(/\s+/).filter(t=>t.length>1);const b=String(bkp||'').trim();
+  let list=S.prices.filter(r=>{const hay=norm([r.bkp,r.text,bkpName(r.bkp),r.firma,r.projekt,r.notiz,r.einheit].join(' '));return toks.every(t=>hay.includes(t))});
+  if(!toks.length&&b)list=S.prices.filter(r=>String(r.bkp).startsWith(b));
+  list.sort((x,y)=>(b&&String(y.bkp).startsWith(b))-(b&&String(x.bkp).startsWith(b))||String(y.datum||'').localeCompare(String(x.datum||'')));
+  return limit?list.slice(0,limit):list}
+const srcPill=r=>`<span class="pill${r.quelle==='Vergabe'||r.quelle==='Schlussrechnung'?' good':''}">${esc(r.quelle||'Manuell')}</span>`;
+function showSugg(){
+  const box=$('#sugg');if(!box)return;const q=$('#kvText').value,b=$('#kvBkp').value;
+  if(!S.prices.length||(q.trim().length<2&&b.trim().length<3)||S.edit.kv){box.hidden=true;return}
+  const m=matchPrices(q,b,8);
+  if(!m.length){box.hidden=true;return}
+  box.innerHTML=`<div class="sh">Aus der Preisbibliothek übernehmen</div>`+m.map(r=>`<button type="button" class="si" data-a="use-price" data-id="${esc(r.id)}">
+    <span class="mono c">${esc(r.bkp)}</span><span class="t">${esc(r.text)}<small>${[r.firma,dch(r.datum),r.projekt].filter(Boolean).map(esc).join(' · ')}</small></span>
+    <span class="num p">${chf(r2(r.preis*mwF(cur())))} <small>/ ${esc(r.einheit||'psch')}${mwF(cur())>1?' inkl. MWST':''}</small></span></button>`).join('');
+  box.hidden=false}
+function prView(){
+  const e=S.edit.pr?S.prices.find(x=>x.id===S.edit.pr):null;
+  return`<p class="lead">Deine eigenen Preise für alle Projekte, immer <b>ohne Rabatt</b> (Listen- bzw. Bruttopreise) und <b>exkl. MWST</b>. In Projekten mit Preisen inkl. MWST rechnet der Kostenplaner beim Übernehmen und Merken um. Ausgehandelte Reduo-Konditionen gehören nicht hierher. Beim Erfassen im KV werden die Preise vorgeschlagen; vergebene Offerten kommen mit dem Betrag vor Rabatt und Skonto automatisch dazu, KV-Positionen mit «Merken».</p>
+  <form class="entry prf${e?' editing':''}" id="fPr" autocomplete="off">
+    <label>BKP<input id="prBkp" class="bkpIn" autocomplete="off" required value="${esc(e?.bkp||'')}" placeholder="282"></label>
+    <label class="wide">Beschrieb<input id="prText" required value="${esc(e?.text||'')}" placeholder="z. B. Wandplatten raumhoch inkl. Abdichtung"></label>
+    <label>Einheit${ehSel('prEh',e?.einheit||'m²')}</label>
+    <label>Preis CHF<input id="prPreis" inputmode="decimal" required value="${esc(e?.preis??'')}"></label>
+    <label>Firma / Quelle<input id="prFirma" value="${esc(e?.firma||'')}"></label>
+    <label>Datum<input id="prDat" type="date" value="${esc(e?.datum||today())}"></label>
+    <div class="go"><button class="btn primary" type="submit">${e?'Speichern':'Preis erfassen'}</button>${e?'<button class="btn" type="button" data-a="pr-cancel">Abbrechen</button>':''}</div>
+    <label class="wide" style="grid-column:1/-1"><span class="lrow">Notiz (optional, mehrere Zeilen)${fmtBtns('prNote')}</span><textarea id="prNote" rows="2" placeholder="inkl./exkl., Qualität, Mindestmenge …">${esc(e?.notiz||'')}</textarea></label>
+  </form>
+  <details class="imp"><summary>Mehrere Preise aus Excel einfügen</summary>
+    <p>In Excel die Spalten <b>BKP · Beschrieb · Einheit · Preis</b> (optional <b>Firma · Datum</b>) markieren, kopieren und hier einfügen. Eine Kopfzeile wird übersprungen.</p>
+    <textarea id="prImp" placeholder="282&#9;Wandplatten raumhoch&#9;m2&#9;135&#9;Plattenleger AG&#9;12.10.2026"></textarea>
+    <button class="btn" type="button" data-a="pr-import">Importieren</button></details>
+  <div class="prbar"><input id="prQ" type="search" placeholder="Suchen: Beschrieb, BKP, Firma …" value="${esc(S.prQ)}" aria-label="Preise suchen"><span id="prCount" class="mono" style="color:var(--muted)"></span></div>
+  <div id="prTable"></div>`}
+function renderPrTable(){
+  const el=$('#prTable');if(!el)return;
+  const list=S.prQ.trim()?matchPrices(S.prQ,''):[...S.prices].sort((a,b)=>String(a.bkp).localeCompare(String(b.bkp))||norm(a.text).localeCompare(norm(b.text))||String(b.datum||'').localeCompare(String(a.datum||'')));
+  $('#prCount').textContent=`${list.length} von ${S.prices.length}`;
+  if(!S.prices.length){el.innerHTML=`<div class="empty"><h2>Noch keine Preise</h2><p>Erfasse oben deinen ersten Preis, füge eine Excel-Liste ein oder schick Claude im Chat Offerten und Rechnungen als PDF.</p></div>`;return}
+  if(!list.length){el.innerHTML=`<p style="color:var(--muted);margin-top:14px">Kein Preis passt zu «${esc(S.prQ)}».</p>`;return}
+  el.innerHTML=`<div class="tw"><table><thead><tr><th>BKP</th><th>Beschrieb</th><th>Einh.</th><th class="num">Preis exkl. MWST</th><th>Herkunft</th><th></th></tr></thead><tbody>${list.map(r=>`<tr class="pos">
+    <td class="code">${esc(r.bkp)}</td><td>${rich(r.text)}${r.notiz?`<span class="note">${rich(r.notiz)}</span>`:''}</td><td>${esc(r.einheit||'')}</td><td class="num"><b>${chf(r.preis)}</b></td>
+    <td>${srcPill(r)}<span class="note">${[r.firma,dch(r.datum),r.projekt].filter(Boolean).map(esc).join(' · ')}</span></td>
+    <td class="act"><button class="btn ghost" data-a="pr-edit" data-id="${esc(r.id)}">Bearbeiten</button><button class="btn ghost danger" data-a="del" data-c="prices" data-id="${esc(r.id)}">Löschen</button></td></tr>`).join('')}</tbody></table></div>`}
+async function importPrices(){
+  const raw=$('#prImp').value.trim();if(!raw){toast('Erst Zeilen aus Excel einfügen');return}
+  const out=[];
+  for(const line of raw.split(/\r?\n/)){
+    const c=line.split(/\t|;/).map(s=>s.trim());if(c.length<4)continue;
+    const pr=pnum(c[3]);if(!pr&&!/^0+([.,]0+)?$/.test(c[3]))continue;
+    let dat=c[5]||'';const m=dat.match(/^(\d{1,2})\.(\d{1,2})\.(\d{2,4})$/);if(m)dat=`${m[3].length===2?'20'+m[3]:m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
+    out.push({bkp:c[0],text:c[1],einheit:c[2]||'psch',preis:pr,quelle:'Import',firma:c[4]||'',datum:dat||today(),projekt:''});
+  }
+  if(!out.length){toast('Keine gültigen Zeilen gefunden – 4 Spalten nötig');return}
+  let n=0;for(const d of out){if(await save('prices',uid(),d))n++}
+  $('#prImp').value='';toast(`${n} Preise importiert`)}
+
+/* --- Projektdaten --- */
+function projFields(p){return`
+  <label class="wide">Projektname<input id="pdName" required value="${esc(p.name||'')}" placeholder="Umbau EFH …"></label>
+  <label>Projekt-Nr.<input id="pdNr" value="${esc(p.nr||'')}" placeholder="z. B. 2026-014"></label>
+  <label>Stand (Datum)<input id="pdDatum" type="date" value="${esc(p.datum||today())}"></label>
+  <label>Bauherr<input id="pdBauherr" value="${esc(p.bauherr||'')}"></label>
+  <label>Adresse Objekt<input id="pdAdresse" value="${esc(p.adresse||'')}"></label>
+  <label>Genauigkeit<select id="pdGen">${['±25 % (Grobschätzung)','±15 %','±10 %','±5 %'].map(g=>`<option${(p.genauigkeit||'±10 %')===g?' selected':''}>${g}</option>`).join('')}</select></label>
+  <label>MWST %<input id="pdMwst" inputmode="decimal" value="${esc(p.mwst??8.1)}"></label>
+  <label>Unvorhergesehenes %<input id="pdRes" inputmode="decimal" value="${esc(p.reserve??10)}"></label>
+  <label>Honorar / Bauleitung %<input id="pdHon" inputmode="decimal" value="${esc(p.honorar??0)}"></label>
+  <label class="wide"><span class="lrow">Projektbeschrieb / Grundlagen (erscheint im PDF)${fmtBtns('pdBesch')}</span><textarea id="pdBesch">${esc(p.beschrieb||'')}</textarea></label>
+  <label class="wide"><span class="lrow">Vorbehalte (erscheint im PDF)${fmtBtns('pdVorb')}</span><textarea id="pdVorb">${esc(p.vorbehalte??'Preise exkl. Bewilligungsgebühren, sofern nicht aufgeführt. Grundlage: Begehung und Angaben Bauherrschaft. Mehr- und Minderkosten aus Unvorhergesehenem bleiben vorbehalten.')}</textarea></label>`}
+function readProjFields(){return{name:$('#pdName').value.trim(),nr:$('#pdNr').value.trim(),datum:$('#pdDatum').value,bauherr:$('#pdBauherr').value.trim(),adresse:$('#pdAdresse').value.trim(),
+  genauigkeit:$('#pdGen').value,mwst:pnum($('#pdMwst').value),reserve:pnum($('#pdRes').value),honorar:pnum($('#pdHon').value),beschrieb:$('#pdBesch').value,vorbehalte:$('#pdVorb').value}}
+function pdView(p){return`<form class="form" id="fPd">${projFields(p)}<div class="wide"><button class="btn primary" type="submit">Projektdaten speichern</button></div></form>
+  <div class="danger-zone" style="border-top:0;margin-top:20px;padding-top:0"><span>Kopie dieses KV als Variante anlegen (alle Positionen, ohne Offerten und Rechnungen).</span><button class="btn" data-a="dup-proj">Als Variante kopieren</button></div>
+  <div class="danger-zone"><span>Projekt mit allen Positionen, Offerten und Rechnungen löschen.</span><button class="btn danger" data-a="del-proj">Projekt löschen</button></div>`}
+function newProjectView(){return`<section class="phead"><div><h1>Neues Projekt</h1><div class="meta">Die Angaben lassen sich später unter «Projektdaten» ändern.</div></div></section>
+  <form class="form" id="fNew">${projFields({})}
+  ${S.projects.length?`<label class="wide">Positionen übernehmen aus (optional)<select id="newTpl"><option value="">– leer beginnen –</option>${S.projects.map(q=>`<option value="${esc(q.id)}">${esc((q.nr?q.nr+' · ':'')+q.name)} (${S.positions.filter(z=>z.pid===q.id).length} Positionen)</option>`).join('')}</select></label>
+  <label class="wide optck"><input type="checkbox" id="newTplPreis" checked> Mengen und Preise der Vorlage übernehmen (sonst nur Texte, Menge 1, Preis 0)</label>`:''}
+  <div class="wide" style="display:flex;gap:8px"><button class="btn primary" type="submit">Projekt anlegen</button>${S.projects.length?'<button class="btn" type="button" data-a="new-cancel">Abbrechen</button>':''}</div></form>`}
+
+/* --- Offerten --- */
+function ofView(p,k){
+  const e=S.edit.of?k.offs.find(x=>x.id===S.edit.of):null;
+  const form=`<form class="entry offer${e?' editing':''}" id="fOf" autocomplete="off">
+    ${gwField('of',p,k,e?.bkp)}
+    <label class="wide">Unternehmer<input id="ofFirma" required value="${esc(e?.firma||'')}" placeholder="Firma"></label>
+    <label>Betrag ${k.mwL}<input id="ofBrutto" inputmode="decimal" required value="${esc(e?.brutto??'')}"></label>
+    <label>Rabatt %<input id="ofRab" inputmode="decimal" value="${esc(e?.rabatt??'')}" placeholder="0"></label>
+    <label>Skonto %<input id="ofSko" inputmode="decimal" value="${esc(e?.skonto??'')}" placeholder="0"></label>
+    <label>Datum<input id="ofDat" type="date" value="${esc(e?.datum||today())}"></label>
+    <div class="go"><button class="btn primary" type="submit">${e?'Speichern':'Offerte erfassen'}</button>${e?'<button class="btn" type="button" data-a="of-cancel">Abbrechen</button>':''}</div>
+  </form>`;
+  if(!k.offs.length)return form+`<div class="empty"><h2>Noch keine Offerten</h2><p>Erfasse Unternehmerofferten pro Gewerk. Sie werden mit dem KV-Betrag des Gewerks verglichen; die günstigste ist markiert.</p></div>`;
+  const keys=[...new Set([...k.ctl.filter(r=>r.nPos>0).map(r=>r.c),...k.offs.map(o=>gwOf(p,o.bkp))])].sort(bkpCmp);
+  let html='';
+  for(const c of keys){const r=k.row(c);
+    const list=k.offs.filter(o=>gwOf(p,o.bkp)===c).sort((a,b)=>offNet(a)-offNet(b));const kv=r.kv;
+    html+=`<tr class="g1"><td class="mono">${esc(c)}</td><td colspan="4">${esc(r.name)}${r.ohneKv?' <span class="pill bad">kein KV-Gewerk</span>':''}</td><td class="num"><span class="pill">KV ${chf(kv)}</span></td><td colspan="2"></td></tr>`;
+    if(!list.length){html+=`<tr><td></td><td colspan="7" style="color:var(--muted)">Noch keine Offerte für dieses Gewerk</td></tr>`;continue}
+    list.forEach((o,i)=>{const n=offNet(o),d=kv?(n-kv)/kv*100:null;
+      html+=`<tr class="pos"><td></td><td>${esc(o.firma)} ${i===0&&list.length>1?'<span class="pill good">günstigste</span>':''} ${o.vergeben?'<span class="pill acc">vergeben</span>':''}<span class="note">${esc(dch(o.datum))}${o.rabatt?` · Rabatt ${esc(o.rabatt)} %`:''}${o.skonto?` · Skonto ${esc(o.skonto)} %`:''}</span></td>
+      <td class="num">${chf(o.brutto)}</td><td class="num">${o.rabatt||o.skonto?'−'+chf((+o.brutto||0)-n):''}</td><td></td><td class="num"><b>${chf(n)}</b></td>
+      <td class="num">${d==null?'':`<span class="delta ${d>0.05?'bad':d<-0.05?'good':''}">${d>=0?'+':''}${d.toFixed(1)} %</span>`}</td>
+      <td class="act"><button class="btn ghost" data-a="of-award" data-id="${esc(o.id)}">${o.vergeben?'Vergabe aufheben':'Vergeben'}</button><button class="btn ghost" data-a="of-edit" data-id="${esc(o.id)}">Bearbeiten</button><button class="btn ghost danger" data-a="del" data-c="offers" data-id="${esc(o.id)}">Löschen</button></td></tr>`});
+  }
+  return form+`<div class="tw"><table><thead><tr><th>Gewerk</th><th>Unternehmer</th><th class="num">Offerte</th><th class="num">Abzüge</th><th></th><th class="num">Netto CHF</th><th class="num">zum KV</th><th></th></tr></thead><tbody>${html}</tbody></table></div>
+  <p class="kknote">Alle Beträge ${k.mwL} MWST, wie im Kostenvoranschlag dieses Projekts.</p>`;
+}
+
+/* --- Kostenkontrolle --- */
+function kkSummary(p,k){
+  const rowsS=[['Gewerke',k.kvT,k.progT,''],
+    [`Reserve für Unvorhergesehenes ${esc(p.reserve??10)} %`,k.res,Math.max(k.resLeft,0),k.resUsed?(k.resLeft<0?`<span class="delta bad">durch Nachträge um ${chf(-k.resLeft)} überschritten</span>`:`davon durch Nachträge beansprucht: ${chf(k.resUsed)}`):'noch nicht beansprucht']];
+  if(k.hon)rowsS.push([`Honorar / Bauleitung ${esc(p.honorar)} %`,k.hon,k.hon,'']);
+  const tk=k.tot(k.totKv),tp=k.tot(k.totProg);
+  const line=(l,a,b,cls)=>`<tr${cls?` class="${cls}"`:''}><td>${l}</td><td class="num">${chf(a)}</td><td class="num">${chf(b)}</td></tr>`;
+  return `<h3 class="sub">Gesamtkosten mit Reserve</h3><div class="tw kksum"><table style="min-width:0"><thead><tr><th>Beträge ${k.mwL} MWST</th><th class="num">KV</th><th class="num">Prognose</th></tr></thead><tbody>
+    ${rowsS.map(([l,a,b,n])=>`<tr><td>${l}${n?`<span class="note">${n}</span>`:''}</td><td class="num">${chf(a)}</td><td class="num">${chf(b)}</td></tr>`).join('')}
+    ${line('Total exkl. MWST',tk.ex,tp.ex,'sum')}${line(`MWST ${esc(p.mwst??8.1)} %`,tk.mw,tp.mw)}${line('Total inkl. MWST',tk.inc,tp.inc,'total')}</tbody></table></div>`}
+function kkView(p,k){
+  const e=S.edit.iv?k.invs.find(x=>x.id===S.edit.iv):null;
+  const form=`<form class="entry inv${e?' editing':''}" id="fIv" autocomplete="off">
+    ${gwField('iv',p,k,e?.bkp)}
+    <label class="wide">Unternehmer<input id="ivFirma" required value="${esc(e?.firma||'')}"></label>
+    <label>Rechnung Nr.<input id="ivNr" value="${esc(e?.nr||'')}"></label>
+    <label>Art<select id="ivArt">${['Akonto','Teilrechnung','Schlussrechnung','Regie'].map(a=>`<option${(e?.art||'Akonto')===a?' selected':''}>${a}</option>`).join('')}</select></label>
+    <label>Datum<input id="ivDat" type="date" value="${esc(e?.datum||today())}"></label>
+    <label>Betrag ${k.mwL}<input id="ivBetrag" inputmode="decimal" required value="${esc(e?.betrag??'')}"></label>
+    <div class="go"><button class="btn primary" type="submit">${e?'Speichern':'Rechnung erfassen'}</button>${e?'<button class="btn" type="button" data-a="iv-cancel">Abbrechen</button>':''}</div>
+  </form>`;
+  if(!k.ctl.length)return form+`<div class="empty"><h2>Noch nichts zu kontrollieren</h2><p>Sobald KV-Positionen, Vergaben und Rechnungen erfasst sind, zeigt diese Übersicht die Prognose pro Gewerk.</p></div>`;
+  const lose=k.ctl.filter(r=>r.ohneKv);
+  const rowsH=k.ctl.map(r=>`<tr><td class="code">${esc(r.c)}</td><td>${esc(r.name)}${r.ohneKv?' <span class="pill bad">kein KV-Gewerk</span>':''}</td><td class="num">${chf(r.kv)}</td><td class="num">${r.vg?chf(r.vg):'<span class="pill">offen</span>'}</td><td class="num">${r.nt?chf(r.nt):''}</td><td class="num">${chf(r.ab)}</td><td class="num">${chf(r.open)}</td><td class="num">${chf(r.prog)}</td><td class="num"><span class="delta ${r.dev>0.5?'bad':r.dev<-0.5?'good':''}">${r.dev>=0?'+':''}${chf(r.dev)}</span></td></tr>`).join('');
+  const inv=[...k.invs].sort((a,b)=>String(b.datum).localeCompare(String(a.datum)));
+  return form+(lose.length?`<div class="banner err">${lose.length===1?'Ein Gewerk hat':lose.length+' Gewerke haben'} Offerten, Rechnungen oder Nachträge, aber keine KV-Position (${lose.map(r=>esc(r.c)).join(', ')}). Diese Beträge zählen zusätzlich zur Prognose. Falls sie zu einem bestehenden Gewerk gehören: Eintrag bearbeiten und das Gewerk wählen.</div>`:'')+`<div class="tw"><table><thead><tr><th>Gewerk</th><th>Arbeit</th><th class="num">KV</th><th class="num">Vergeben</th><th class="num">Nachträge</th><th class="num">Abgerechnet</th><th class="num">Offen</th><th class="num">Prognose</th><th class="num">Abweichung</th></tr></thead>
+  <tbody>${rowsH}<tr class="total"><td></td><td>Total Gewerke ${k.mwL} MWST</td><td class="num">${chf(k.kvT)}</td><td class="num">${chf(k.vgT)}</td><td class="num">${chf(k.ntT)}</td><td class="num">${chf(k.abT)}</td><td class="num">${chf(k.openT)}</td><td class="num">${chf(k.progT)}</td><td class="num"><span class="delta ${k.progT-k.kvT>0.5?'bad':'good'}">${k.progT-k.kvT>=0?'+':''}${chf(k.progT-k.kvT)}</span></td></tr></tbody></table></div>
+  <p class="kknote">Prognose = vergebener Betrag (sonst KV-Betrag) plus freigegebene Nachträge; ist mehr abgerechnet, zählt das Abgerechnete. Alle Beträge ${k.mwL} MWST.</p>
+  ${kkSummary(p,k)}
+  <p class="kknote">Freigegebene Nachträge der Art «Unvorhergesehenes» zehren an der Reserve; was übrig bleibt, zählt weiterhin zur Prognose.</p>
+  <h3 class="sub">Rechnungen</h3>
+  ${inv.length?`<div class="tw"><table><thead><tr><th>Datum</th><th>Gewerk</th><th>Unternehmer</th><th>Nr.</th><th>Art</th><th class="num">Betrag ${k.mwL}</th><th></th></tr></thead><tbody>${inv.map(i=>`<tr class="pos"><td class="mono">${esc(dch(i.datum))}</td><td class="code">${esc(gwOf(p,i.bkp))}</td><td>${esc(i.firma)}</td><td class="mono">${esc(i.nr||'')}</td><td>${esc(i.art||'')}</td><td class="num">${chf(i.betrag)}</td><td class="act"><button class="btn ghost" data-a="iv-edit" data-id="${esc(i.id)}">Bearbeiten</button><button class="btn ghost danger" data-a="del" data-c="invoices" data-id="${esc(i.id)}">Löschen</button></td></tr>`).join('')}</tbody></table></div>`:'<p style="color:var(--muted)">Noch keine Rechnungen erfasst.</p>'}`;
+}
+
+/* ---------- Ereignisse ---------- */
+document.addEventListener('submit',async ev=>{
+  ev.preventDefault();const f=ev.target;
+  if(f.id==='fTag'){const name=$('#tagName').value.trim();if(!name)return;const col=(f.querySelector('input[name=tagCol]:checked')||{}).value||TAG_COLORS[0];
+    if(await save('tags',uid(),{name,color:col})){S.tagNew=false;toast('Markierung angelegt');render()}return}
+  if(f.id==='fKv'){const id=S.edit.kv||uid();const old=S.positions.find(x=>x.id===id);
+    const m=$('#kvMenge').value.trim();
+    const d={...(old||{}),pid:S.cur,bkp:$('#kvBkp').value.trim(),text:$('#kvText').value.trim(),menge:m===''?1:pnum(m),einheit:$('#kvEh').value.trim()||'psch',ep:pnum($('#kvEp').value),notiz:$('#kvNote').value.trim(),tag:($('#kvTag')&&$('#kvTag').value)||'',option:!!($('#kvOpt')&&$('#kvOpt').checked),createdAt:old?.createdAt||new Date().toISOString(),
+      preisQuelle:S.srcPick&&S.srcPick.text===$('#kvText').value.trim()?S.srcPick.src:(old?.preisQuelle||'')};
+    S.srcPick=null;delete d.id;
+    if(await save('positions',id,d)){S.edit.kv=null;lastFocus='kvBkp';toast(old?'Position gespeichert':'Position hinzugefügt')}}
+  if(f.id==='fOf'){const id=S.edit.of||uid();const old=S.offers.find(x=>x.id===id);
+    const d={pid:S.cur,bkp:gwRead('of'),firma:$('#ofFirma').value.trim(),brutto:pnum($('#ofBrutto').value),rabatt:pnum($('#ofRab').value),skonto:pnum($('#ofSko').value),datum:$('#ofDat').value,vergeben:old?.vergeben||false,notiz:old?.notiz||''};
+    if(!d.bkp)return;if(await save('offers',id,d)){const ap=d.vergeben&&S.prices.find(r=>r.id==='auto-of-'+id);if(ap){const n={...ap,bkp:d.bkp,preis:autoPrice(d).preis,firma:d.firma,datum:d.datum||ap.datum};delete n.id;await save('prices','auto-of-'+id,n)}S.edit.of=null;lastFocus='ofGw';toast(old?'Offerte gespeichert':'Offerte erfasst')}}
+  if(f.id==='fIv'){const id=S.edit.iv||uid();const old=S.invoices.find(x=>x.id===id);
+    const d={pid:S.cur,bkp:gwRead('iv'),firma:$('#ivFirma').value.trim(),nr:$('#ivNr').value.trim(),art:$('#ivArt').value,datum:$('#ivDat').value,betrag:pnum($('#ivBetrag').value)};
+    if(!d.bkp)return;if(await save('invoices',id,d)){S.edit.iv=null;lastFocus='ivGw';toast(old?'Rechnung gespeichert':'Rechnung erfasst')}}
+  if(f.id==='fPr'){const id=S.edit.pr||uid();const old=S.prices.find(x=>x.id===id);
+    const d={bkp:$('#prBkp').value.trim(),text:$('#prText').value.trim(),einheit:$('#prEh').value.trim()||'psch',preis:pnum($('#prPreis').value),quelle:old?.quelle||'Manuell',firma:$('#prFirma').value.trim(),datum:$('#prDat').value,projekt:old?.projekt||'',notiz:$('#prNote').value.trim()};
+    if(await save('prices',id,d)){S.edit.pr=null;lastFocus='prBkp';toast(old?'Preis gespeichert':'Preis erfasst')}}
+  if(f.id==='fPd'){const p=cur();const d={...p,...readProjFields()};delete d.id;if(!d.name)return;
+    if(await save('projects',p.id,d))toast('Projektdaten gespeichert')}
+  if(f.id==='fNew'){const d=readProjFields();if(!d.name)return;const id=uid();d.createdAt=new Date().toISOString();
+    const tpl=S.projects.find(z=>z.id===($('#newTpl')||{}).value),mitPreis=!$('#newTplPreis')||$('#newTplPreis').checked;
+    if(tpl)for(const k of ['gwMap','gwNames','asGrund','asBaust','inklMwst'])if(tpl[k]!=null)d[k]=tpl[k];
+    if(await save('projects',id,d)){
+      if(tpl){const list=S.positions.filter(z=>z.pid===tpl.id);toast(`${list.length} Positionen werden übernommen …`);
+        for(const x of list){const c={...x,pid:id,createdAt:x.createdAt||new Date().toISOString()};delete c.id;if(!mitPreis){c.menge=1;c.ep=0;c.preisQuelle=''}await save('positions',uid(),c)}}
+      S.newMode=false;S.cur=id;S.tab='kv';lsSet('kv.cur',id);lsSet('kv.tab','kv');render();toast('Projekt angelegt')}}
+});
+document.addEventListener('change',async ev=>{
+  const t=ev.target;
+  if(t.id==='projSelect'){ntFormReset();S.cur=t.value;S.edit={kv:null,of:null,iv:null,pr:null,nt:null,lb:null};lsSet('kv.cur',S.cur);render()}
+  if(t.classList.contains('rowTag')){const x=S.positions.find(z=>z.id===t.dataset.id);if(!x||!t.value)return;const tag=t.value==='__none'?'':t.value;
+    const d={...x,tag};delete d.id;if(await save('positions',x.id,d))toast(tag?'Markiert':'Markierung entfernt');return}
+  if(t.classList.contains('grpTag')){const code=t.dataset.grp,v=t.value;if(!v)return;const tag=v==='__none'?'':v;t.disabled=true;
+    const list=S.positions.filter(x=>x.pid===S.cur&&grpMatch(x,code)&&(x.tag||'')!==tag);let n=0;
+    for(const x of list){const d={...x,tag};delete d.id;if(await save('positions',x.id,d))n++}
+    const tn=tag?(S.tags.find(z=>z.id===tag)||{}).name:'';toast(n?(tag?`${n} ${n===1?'Position':'Positionen'} als «${tn}» markiert`:`Markierung bei ${n} ${n===1?'Position':'Positionen'} entfernt`):'Keine Änderung nötig');render();return}
+  if(t.id==='inklCk'){const p=cur();if(!p)return;const d={...p,inklMwst:t.checked};delete d.id;if(await save('projects',p.id,d))toast(t.checked?'Alle Beträge des Projekts gelten als inkl. MWST':'Alle Beträge des Projekts gelten als exkl. MWST');return}
+  if(t.id==='pvTags'){const p=cur();if(!p)return;const d={...p,pdfTags:t.checked};delete d.id;if(await save('projects',p.id,d)){p.pdfTags=t.checked;makePdf(PV.kind,true)}return}
+  if(t.id==='pdfTagsCk'){const p=cur();const d={...p,pdfTags:t.checked};delete d.id;await save('projects',p.id,d);return}
+  if(t.classList.contains('pct')){const p=cur();const d={...p,[t.dataset.f]:pnum(t.value)};delete d.id;await save('projects',p.id,d)}
+});
+document.addEventListener('click',async ev=>{
+  const b=ev.target.closest('[data-tab],[data-a]');if(!b)return;
+  if(b.dataset.tab){S.tab=b.dataset.tab;lsSet('kv.tab',S.tab);render();return}
+  const a=b.dataset.a,id=b.dataset.id;
+  if(a==='new'||ev.target.id==='newProj'){S.newMode=true;render();return}
+  if(a==='new-cancel'){S.newMode=false;render();return}
+  if(a==='kv-edit'){S.edit.kv=id;lastFocus='kvText';render();window.scrollTo({top:$('#fKv').getBoundingClientRect().top+scrollY-20});return}
+  if(a==='kv-cancel'){S.edit.kv=null;render();return}
+  if(a==='of-edit'){S.edit.of=id;lastFocus='ofFirma';render();return}
+  if(a==='of-cancel'){S.edit.of=null;render();return}
+  if(a==='iv-edit'){S.edit.iv=id;lastFocus='ivFirma';render();return}
+  if(a==='iv-cancel'){S.edit.iv=null;render();return}
+  if(a==='of-award'){const o=S.offers.find(x=>x.id===id);const d={...o,vergeben:!o.vergeben};delete d.id;
+    if(await save('offers',id,d)){
+      if(d.vergeben){await save('prices','auto-of-'+id,autoPrice(o));toast('Vergeben – Preis ohne Rabatt in Bibliothek übernommen')}
+      else{await del('prices','auto-of-'+id)}}
+    return}
+  if(a==='kv-remember'){const x=S.positions.find(z=>z.id===id);if(!x)return;if(S.prices.some(r=>r.quelle==='KV'&&r.bkp===x.bkp&&(r.text||'')===(x.text||'')&&(r.einheit||'psch')===(x.einheit||'psch')&&r2(r.preis)===r2((+x.ep||0)/mwF(cur())))){toast('Dieser Preis ist schon in der Bibliothek');return}
+    if(await save('prices',uid(),{bkp:x.bkp,text:x.text,einheit:x.einheit||'psch',preis:r2((+x.ep||0)/mwF(cur())),quelle:'KV',firma:'',datum:cur()?.datum||today(),projekt:cur()?.name||''}))toast('Preis gemerkt');return}
+  if(a==='use-price'){const r=S.prices.find(z=>z.id===id);if(!r)return;
+    $('#kvBkp').value=r.bkp||'';$('#kvText').value=r.text||'';setEh($('#kvEh'),r.einheit||'psch');$('#kvEp').value=r.preis==null?'':r2(r.preis*mwF(cur()));
+    S.srcPick={text:r.text,src:[r.firma,dch(r.datum)].filter(Boolean).join(', ')||'Bibliothek'};
+    $('#sugg').hidden=true;$('#kvMenge').focus();$('#kvMenge').select();return}
+  if(a==='pr-edit'){S.edit.pr=id;lastFocus='prText';render();return}
+  if(a==='pr-cancel'){S.edit.pr=null;render();return}
+  if(a==='pr-import'){importPrices();return}
+  if(a==='del'||a==='del-proj'){
+    if(!b.classList.contains('armed')){b.classList.add('armed');b.dataset.t=b.textContent;b.textContent='Wirklich löschen?';setTimeout(()=>{if(b.isConnected){b.classList.remove('armed');b.textContent=b.dataset.t}},3500);return}
+    if(a==='del'){const c=b.dataset.c,gone=c==='changes'?ntFileIds(S.changes.find(z=>z.id===id)):[];await del(c,id);if(gone.length)dropAssets(gone,{except:z=>z.id===id});
+      if(c==='offers'&&S.prices.some(r=>r.id==='auto-of-'+id))await del('prices','auto-of-'+id);
+      if(c==='tags'){let n=0;for(const x of S.positions.filter(z=>z.tag===id)){const d={...x,tag:''};delete d.id;if(await save('positions',x.id,d))n++}toast(n?`Markierung gelöscht und bei ${n} ${n===1?'Position':'Positionen'} entfernt`:'Gelöscht');return}
+      toast('Gelöscht');return}
+    const pid=S.cur;const goneP=S.changes.filter(z=>z.pid===pid).flatMap(ntFileIds);for(const c of['positions','offers','invoices','changes'])for(const r of S[c].filter(x=>x.pid===pid))await del(c,r.id);
+    await del('projects',pid);if(goneP.length)dropAssets(goneP,{except:z=>z.pid===pid});S.cur=null;lsSet('kv.cur','');S.tab='kv';toast('Projekt gelöscht');render();return}
+  if(a==='mv-up'||a==='mv-down'){b.disabled=true;await movePos(id,a==='mv-up'?-1:1);return}
+  if(a==='tag-new'){S.tagNew=true;lastFocus='tagName';render();return}
+  if(a==='tag-cancel'){S.tagNew=false;render();return}
+  if(a==='dup-proj'){const p=cur();if(!p)return;b.disabled=true;const nid=uid();const d={...p,name:p.name+' – Variante',nr:p.nr?p.nr+'-V':'',createdAt:new Date().toISOString()};delete d.id;delete d.beispiel;
+    if(!(await save('projects',nid,d))){b.disabled=false;return}
+    for(const x of S.positions.filter(z=>z.pid===p.id)){const c={...x,pid:nid};delete c.id;await save('positions',uid(),c)}
+    S.cur=nid;lsSet('kv.cur',nid);S.tab='kv';lsSet('kv.tab','kv');toast('Variante angelegt – Original unverändert');render();return}
+  if(a==='pdf-kv'||a==='pdf-kk'){makePdf(a==='pdf-kv'?'kv':'kk');return}
+  if(a==='prev-kv'||a==='prev-kk'){makePdf(a==='prev-kv'?'kv':'kk',true);return}
+  if(a==='prev-close'){closePreview();return}
+  if(a==='prev-dl'){if(PV.dl)PV.dl();else makePdf(PV.kind);return}
+});
+document.getElementById('newProj').addEventListener('click',()=>{S.newMode=true;render()});
+document.addEventListener('input',ev=>{
+  const t=ev.target;
+  if(t.id==='kvText'||t.id==='kvBkp')showSugg();
+  if(t.id==='prQ'){S.prQ=t.value;renderPrTable()}
+});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'){const b=$('#sugg');if(b)b.hidden=true}});
+
+/* ---------- Eingabeprüfung vor dem Speichern: Zahlen müssen eindeutig sein, BKP-Codes gültig ---------- */
+function zahlOk(v){const s=String(v).replace(/[−–]/g,'-').replace(/[’'\s]/g,'');if(s==='')return true;
+  if(!/^-?\d+([.,]\d+)?$/.test(s)&&!/^-?[.,]\d+$/.test(s))return false;
+  return!/^-?[1-9]\d{0,2},\d{3}$/.test(s)}
+const bkpOk=v=>/^\d{1,3}(\.\d{1,2})?$/.test(String(v).trim());
+document.addEventListener('submit',ev=>{const f=ev.target;if(!f||!f.querySelectorAll)return;
+  const stop=(el,msg)=>{ev.preventDefault();ev.stopImmediatePropagation();toast(msg);el.focus();if(el.select)el.select()};
+  for(const el of f.querySelectorAll('input[inputmode="decimal"],input[inputmode="numeric"]'))if(!el.hidden&&!zahlOk(el.value))return stop(el,`Zahl nicht eindeutig: «${el.value}». Bitte ohne Tausenderkomma eingeben, z. B. 12000 oder 12000.50`);
+  for(const el of f.querySelectorAll('input.bkpIn'))if(!el.hidden&&el.value.trim()&&!bkpOk(el.value))return stop(el,`BKP-Code «${el.value}» ist ungültig. Erwartet wird z. B. 211 oder 281.6`);
+},true);
+/* ---------- Entwürfe: alles Getippte wird laufend gesichert ---------- */
+var noPick=false;
+const DRAFT_FORMS={fKv:'kv',fOf:'of',fIv:'iv',fPr:'pr',fPd:'pd',fNew:'new',fNt:'nt',fAs:'as'};
+function draftKey(fid){const t=DRAFT_FORMS[fid];
+  const scope=(t==='pr'||t==='new')?'all':(S.cur||'');
+  const ed=(t==='pd'||t==='new')?'':(S.edit[t]||'neu');
+  return fid+'|'+scope+'|'+ed}
+let DRAFTS={};try{DRAFTS=JSON.parse(lsGet('kv.drafts')||'{}')||{}}catch(e){DRAFTS={}}
+function saveDrafts(){lsSet('kv.drafts',JSON.stringify(DRAFTS))}
+function clearDraft(k){if(k&&DRAFTS[k]){delete DRAFTS[k];saveDrafts()}}
+let pendingClear=null;
+/* Wert, den ein Feld aus den gespeicherten Daten hat (ohne Entwurf) */
+const defOf=el=>el.type==='checkbox'?el.defaultChecked:el.tagName==='SELECT'?(([...el.options].find(o=>o.defaultSelected)||el.options[0]||{}).value??''):el.defaultValue;
+function draftBound(fid){const t=DRAFT_FORMS[fid];return t==='pd'||t==='as'||(t!=='new'&&!!S.edit[t])}
+function keepDraft(e){const t=e.target;const f=t&&t.closest&&t.closest('form');
+  if(!f||!DRAFT_FORMS[f.id]||!t.id)return;
+  const k=draftKey(f.id),d=(DRAFTS[k]=DRAFTS[k]||{});d[t.id]=t.type==='checkbox'?t.checked:t.value;
+  d.__d=d.__d||{};if(!(t.id in d.__d))d.__d[t.id]=defOf(t);saveDrafts()}
+document.addEventListener('input',keepDraft,true);
+document.addEventListener('change',keepDraft,true);
+document.addEventListener('submit',e=>{if(DRAFT_FORMS[e.target.id]){pendingClear=draftKey(e.target.id);setTimeout(()=>{pendingClear=null},0)}},true);
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-a]');if(!b)return;
+  const m={'kv-cancel':'fKv','of-cancel':'fOf','iv-cancel':'fIv','pr-cancel':'fPr','new-cancel':'fNew','nt-cancel':'fNt'}[b.dataset.a];
+  if(m)clearDraft(draftKey(m))},true);
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-a="draft-take"],[data-a="draft-drop"]');if(!b)return;const k=b.dataset.k,d=DRAFTS[k];
+  if(b.dataset.a==='draft-drop')clearDraft(k);
+  else if(d){d.__d=d.__d||{};for(const id in d){if(id==='__d')continue;const el=document.getElementById(id);if(el)d.__d[id]=defOf(el)}saveDrafts()}
+  render()});
+function applyDrafts(){
+  for(const fid in DRAFT_FORMS){const f=document.getElementById(fid);if(!f)continue;
+    const k=draftKey(fid),d=DRAFTS[k];if(!d)continue;
+    /* Wurden die gespeicherten Daten seit dem Tippen geändert, wird der Entwurf nicht stillschweigend darübergelegt */
+    const base=d.__d||{},ids=Object.keys(d).filter(id=>id!=='__d'&&document.getElementById(id)&&f.contains(document.getElementById(id)));
+    const conflict=draftBound(fid)?ids.filter(id=>{if(!(id in base))return false;const now=String(defOf(document.getElementById(id)));return now!==String(base[id])&&now!==String(d[id])}):[];
+    if(conflict.length){f.insertAdjacentHTML('afterbegin',`<div class="banner draftbar">Du hast hier nicht gespeicherte Eingaben, aber die Daten wurden inzwischen geändert (${conflict.length} ${conflict.length===1?'Feld':'Felder'}). Angezeigt wird der gespeicherte Stand. <button type="button" class="btn" data-a="draft-take" data-k="${esc(k)}">Meine Eingaben übernehmen</button> <button type="button" class="btn" data-a="draft-drop" data-k="${esc(k)}">Verwerfen</button></div>`);continue}
+    if((fid==='fPd'||fid==='fAs')&&ids.some(id=>String(d[id])!==String(defOf(document.getElementById(id)))))f.insertAdjacentHTML('afterbegin',`<div class="draftbar muted">Nicht gespeicherte Eingaben. <button type="button" class="btn ghost" data-a="draft-drop" data-k="${esc(k)}">Verwerfen</button></div>`);
+    for(const id in d){if(id==='__d')continue;const el=document.getElementById(id);if(!el||!f.contains(el))continue;
+      if(el.tagName==='SELECT'){if(![...el.options].some(o=>o.value===d[id])){const o=document.createElement('option');o.textContent=d[id];el.prepend(o)}}
+      if(el.type==='checkbox')el.checked=!!d[id];else el.value=d[id]}}}
+function render(){
+  const ae=document.activeElement;
+  const fs=ae&&ae.id&&ae!==document.body?{id:ae.id,s:ae.selectionStart,e:ae.selectionEnd,pk:typeof pick!=='undefined'&&!pick.hidden}:null;
+  renderInner();roNote();applyDrafts();gwSync();
+  if(fs&&(document.activeElement===document.body||!document.activeElement)){
+    const el=document.getElementById(fs.id);
+    if(el){noPick=!fs.pk;el.focus({preventScroll:true});noPick=false;try{if(fs.s!=null)el.setSelectionRange(fs.s,fs.e)}catch(err){}}}
+}
+
+/* Hinweis für Personen mit Leserecht: Schreiben lehnt die Plattform ab, das soll niemanden überraschen */
+function roNote(){if(!S.ro)return;const m=document.getElementById('app');if(m&&!m.querySelector('.ronote'))m.insertAdjacentHTML('afterbegin','<p class="ronote">Nur Lesen: Du kannst alles ansehen und PDFs herunterladen. Änderungen werden nicht gespeichert.</p>')}
+/* ---------- Fett / kursiv: **fett**, *kursiv* ---------- */
+function richTokens(s){return String(s??'').split('\n').map(line=>{const segs=[];let b=false,i=false,buf='';
+  for(let k=0;k<line.length;k++){
+    if(line[k]==='*'&&line[k+1]==='*'){if(buf)segs.push({t:buf,b,i});buf='';b=!b;k++;continue}
+    if(line[k]==='*'){if(buf)segs.push({t:buf,b,i});buf='';i=!i;continue}
+    buf+=line[k]}
+  if(buf)segs.push({t:buf,b,i});return segs})}
+function rich(s){return richTokens(s).map(segs=>segs.map(g=>{let h=esc(g.t);if(g.i)h='<em>'+h+'</em>';if(g.b)h='<strong>'+h+'</strong>';return h}).join('')).join('\n')}
+function plainRich(s){return richTokens(s).map(segs=>segs.map(g=>g.t).join('')).join('\n')}
+const fontFor=(b,i)=>b&&i?'bolditalic':b?'bold':i?'italic':'normal';
+function layoutRich(doc,s,maxW,size,fb){doc.setFontSize(size);const out=[];
+  for(const segs of richTokens(s)){let line=[],w=0;const words=[];
+    segs.forEach(sg=>sg.t.split(/(\s+)/).forEach(p=>{if(p)words.push({t:p,b:sg.b||!!fb,i:sg.i})}));
+    for(const wd of words){doc.setFont('helvetica',fontFor(wd.b,wd.i));const ww=doc.getTextWidth(wd.t);
+      if(/^\s+$/.test(wd.t)){if(line.length){line.push({...wd,w:ww});w+=ww}continue}
+      if(w+ww>maxW&&line.length){while(line.length&&/^\s+$/.test(line[line.length-1].t)){w-=line.pop().w}line.sz=size;out.push(line);line=[];w=0}
+      line.push({...wd,w:ww});w+=ww}
+    line.sz=size;out.push(line)}
+  doc.setFont('helvetica','normal');return out}
+const lineH=(doc,ln)=>(ln.sz||8.5)*1.18/doc.internal.scaleFactor+(ln.gap||0);
+function drawLines(doc,lines,x,y,lh,top){for(const ln of lines){y+=ln.gap||0;if(ln.sz)doc.setFontSize(ln.sz);let cx=x;for(const wd of ln){doc.setFont('helvetica',fontFor(wd.b,wd.i));if(!/^\s+$/.test(wd.t))doc.text(wd.t,cx,y,top?{baseline:'top'}:undefined);cx+=wd.w}y+=lh!=null?lh:lineH(doc,ln)-(ln.gap||0)}doc.setFont('helvetica','normal');return y}
+function cellLines(doc,raw,w){const a=raw.richT?layoutRich(doc,raw.richT,w,9.5,true):[];const b=raw.richN?layoutRich(doc,raw.richN,w,8.5,false):[];
+  if(a.length&&b.length)b[0].gap=0.6;return a.concat(b)}
+function drawRich(doc,s,x,y,maxW,size,lh){const lines=layoutRich(doc,s,maxW,size);doc.setFontSize(size);
+  for(const ln of lines){if(y>280){doc.addPage();y=20}drawLines(doc,[ln],x,y,lh);y+=lh}return y}
+function fmtBtns(id){return `<span class="fmt"><button type="button" data-fmt="b" data-for="${id}" title="Fett (Strg+B)" aria-label="Fett"><b>F</b></button><button type="button" data-fmt="i" data-for="${id}" title="Kursiv (Strg+I)" aria-label="Kursiv"><i>K</i></button></span>`}
+function fmtWrap(el,m){el.focus();const s=el.selectionStart,e=el.selectionEnd,v=el.value;
+  if(s!==e&&v.slice(s-m.length,s)===m&&v.slice(e,e+m.length)===m&&!(m==='*'&&(v[s-2]==='*'||v[e+1]==='*'))){
+    el.value=v.slice(0,s-m.length)+v.slice(s,e)+v.slice(e+m.length);el.setSelectionRange(s-m.length,e-m.length)}
+  else{el.value=v.slice(0,s)+m+v.slice(s,e)+m+v.slice(e);el.setSelectionRange(s+m.length,e+m.length)}
+  el.dispatchEvent(new Event('input',{bubbles:true}))}
+const FMT_IDS=['kvText','kvNote','prText','prNote','pdBesch','pdVorb'];
+document.addEventListener('mousedown',e=>{const b=e.target.closest&&e.target.closest('[data-fmt]');if(!b)return;e.preventDefault();
+  const el=document.getElementById(b.dataset.for);if(el)fmtWrap(el,b.dataset.fmt==='b'?'**':'*')});
+document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey)return;const k=e.key.toLowerCase();
+  if((k==='b'||k==='i')&&FMT_IDS.includes(e.target.id)){e.preventDefault();fmtWrap(e.target,k==='b'?'**':'*')}});
+
+const LOGO_PDF='data:image/png;base64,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';
+/* ---------- PDF-Vorschau ---------- */
+const PV={kind:'kv',el:null,job:0};
+function loadScript(src){return new Promise((ok,no)=>{const sc=document.createElement('script');sc.src=src;sc.onload=ok;sc.onerror=()=>no(new Error('load'));document.head.appendChild(sc)})}
+async function ensurePdfJs(){if(window.pdfjsLib)return window.pdfjsLib;
+  const base='lib/';
+  await loadScript(base+'pdf.worker.min.js');await loadScript(base+'pdf.min.js');
+  const lib=window.pdfjsLib;lib.GlobalWorkerOptions.workerSrc=base+'pdf.worker.min.js';return lib}
+function previewShell(kind){
+  if(!PV.el){PV.el=document.createElement('div');PV.el.className='pv';PV.el.setAttribute('role','dialog');PV.el.setAttribute('aria-label','PDF-Vorschau');document.body.appendChild(PV.el)}
+  PV.el.innerHTML=`<div class="pvbar"><b>Vorschau</b>${kind==='kv'||kind==='kk'?`<span class="pvtabs"><button class="btn${kind==='kv'?' on':''}" data-a="prev-kv">KV</button><button class="btn${kind==='kk'?' on':''}" data-a="prev-kk">Kostenstand</button></span>`:''}
+    ${kind==='kv'&&S.tags.length?`<label class="pvck"><input type="checkbox" id="pvTags"${cur()&&cur().pdfTags?' checked':''}> Markierungen zeigen</label>`:''}
+    <span class="grow"></span><button class="btn primary" data-a="prev-dl">Herunterladen</button><button class="btn" data-a="prev-close">Schliessen</button></div>
+    <div class="pvbody" id="pvBody"><p class="pvmsg">Vorschau wird erstellt …</p></div>`;
+  PV.el.hidden=false;document.documentElement.style.overflow='hidden'}
+function closePreview(){if(PV.el){PV.el.hidden=true;PV.el.innerHTML=''}document.documentElement.style.overflow='';PV.job++}
+async function showPreview(kind,buf){PV.kind=kind;const job=++PV.job;previewShell(kind);const body=$('#pvBody');
+  let lib;try{lib=await ensurePdfJs()}catch(e){body.innerHTML='<p class="pvmsg">Die Vorschau konnte nicht geladen werden. Mit «Herunterladen» bekommst du das PDF trotzdem.</p>';return}
+  try{const pdf=await lib.getDocument({data:new Uint8Array(buf),isEvalSupported:false}).promise;if(job!==PV.job)return;body.innerHTML='';
+    const w=Math.min(body.clientWidth-32,880);const dpr=Math.min(window.devicePixelRatio||1,2);
+    for(let i=1;i<=pdf.numPages;i++){const page=await pdf.getPage(i);if(job!==PV.job)return;
+      const vp0=page.getViewport({scale:1});const sc=w/vp0.width;const vp=page.getViewport({scale:sc*dpr});
+      const cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;cv.style.width=Math.round(vp0.width*sc)+'px';cv.style.height=Math.round(vp0.height*sc)+'px';cv.className='pvpage';
+      body.appendChild(cv);await page.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise}
+  }catch(e){if(job===PV.job)body.innerHTML='<p class="pvmsg">Die Vorschau konnte nicht erstellt werden. Mit «Herunterladen» bekommst du das PDF trotzdem.</p>'}}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&PV.el&&!PV.el.hidden)closePreview()});
+
+/* ---------- PDF ---------- */
+async function makePdf(kind,preview){
+  const p=cur();if(!p)return;
+  if(!window.jspdf){toast('PDF-Werkzeug nicht geladen');return}
+  if(!preview&&!S.dl){toast('Download ist in dieser Ansicht nicht möglich');return}
+  const k=calc(p);const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'mm',format:'a4'});
+  const W=210,L=20,R=190;let y=18;
+  try{doc.addImage(LOGO_PDF,'PNG',L,y-8,32,32*160/548)}catch(err){doc.setFont('helvetica','bold');doc.setFontSize(14);doc.text('Reduo GmbH',L,y)}
+  doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(90);
+  doc.text(['Reduo GmbH','Falkensteinstrasse 96','9000 St. Gallen','079 794 57 36'],R,y-9,{align:'right'});
+  doc.setDrawColor(8,48,41);doc.setLineWidth(0.8);doc.line(L,y+5,R,y+5);
+  y+=15;doc.setTextColor(20);doc.setFont('helvetica','bold');doc.setFontSize(16);
+  doc.text(kind==='kv'?'Kostenvoranschlag':'Kostenstand',L,y);
+  y+=7;doc.setFontSize(11);doc.text(doc.splitTextToSize(p.name,R-L),L,y);
+  y+=6;doc.setFont('helvetica','normal');doc.setFontSize(9);
+  const meta=[['Objekt',p.adresse],['Bauherr',p.bauherr],['Projekt-Nr.',p.nr],['Stand',dch(p.datum)],['Genauigkeit',kind==='kv'?p.genauigkeit||'±10 %':null]].filter(x=>x[1]);
+  meta.forEach(([a,b])=>{doc.setTextColor(110);doc.text(a,L,y);doc.setTextColor(20);doc.text(String(b),L+28,y);y+=4.6});
+  if(kind==='kv'&&p.beschrieb){y+=2;y=drawRich(doc,p.beschrieb,L,y,R-L,9,4.2)}
+  y+=3;
+  const head={fillColor:[236,239,236],textColor:[60,60,60],fontStyle:'bold',fontSize:8};
+  if(kind==='kv'){
+    const body=[];const sorted=[...k.pos].sort(posCmp);
+    let g2=null,g3=null;
+    for(const x of sorted){const c2=String(x.bkp).slice(0,2);
+      if(c2!==g2){g2=c2;g3=null;{const gs={fontStyle:'bold',fontSize:11,fillColor:[228,236,232],textColor:[8,48,41],cellPadding:{top:2.6,bottom:2.6,left:1.6,right:1.6}};body.push([{content:c2,styles:gs},{content:BKP[c2]||'',colSpan:4,styles:gs},{content:chfPdf(sorted.filter(z=>String(z.bkp).slice(0,2)===c2).reduce((a,z)=>a+posAmt(z),0)),styles:{...gs,halign:'right'}}])}}
+      if(x.bkp!==g3&&String(x.bkp).length>2){g3=x.bkp;body.push([{content:x.bkp,styles:{fontSize:10,fontStyle:'bold',textColor:[8,48,41],cellPadding:{top:2.4,bottom:1.4,left:1.6,right:1.6}}},{content:bkpName(x.bkp),colSpan:5,styles:{fontSize:10,fontStyle:'bold',textColor:[8,48,41],cellPadding:{top:2.4,bottom:1.4,left:1.6,right:1.6}}}])}
+      {body.push([{content:'',tagC:p.pdfTags&&tagOf(x)?tagOf(x).color:null},{content:'',richT:x.text||'',richN:[x.notiz,p.pdfTags&&tagOf(x)?'*Markierung: '+tagOf(x).name+'*':''].filter(Boolean).join('\n')},qty(x.menge).replace(/[’’]/g,"'"),(x.einheit||'').replace('²','2').replace('³','3'),chfPdf(x.ep),chfPdf(posAmt(x))]);}
+    }
+    doc.autoTable({startY:y,head:[['BKP','Beschrieb','Menge','Einh.','Preis','Betrag CHF']],body,theme:'plain',headStyles:head,
+      styles:{fontSize:8.5,cellPadding:1.6,lineColor:[220,224,220],lineWidth:{bottom:.1}},
+      rowPageBreak:'avoid',columnStyles:{0:{cellWidth:13},1:{cellWidth:78},2:{halign:'right',cellWidth:16},3:{cellWidth:15},4:{halign:'right',cellWidth:22},5:{halign:'right',cellWidth:26}},margin:{left:L,right:W-R},
+      didParseCell:d=>{if(d.section==='body'&&d.cell.raw&&d.cell.raw.richT!=null){const ls=cellLines(doc,d.cell.raw,78-3.3);
+        d.cell.text=[''];d.cell.styles.minCellHeight=ls.reduce((h,l)=>h+lineH(doc,l),0)+3.4}},
+      didDrawCell:d=>{if(d.section==='body'&&d.cell.raw&&d.cell.raw.tagC){doc.setFillColor(d.cell.raw.tagC);doc.rect(d.cell.x,d.cell.y+0.8,1.5,d.cell.height-1.6,'F')}
+        if(d.section==='body'&&d.cell.raw&&d.cell.raw.richT!=null){const ls=cellLines(doc,d.cell.raw,78-3.3);doc.setTextColor(20);
+        drawLines(doc,ls,d.cell.x+d.cell.padding('left'),d.cell.y+d.cell.padding('top'),null,true)}}});
+    y=doc.lastAutoTable.finalY+6;
+    const tot=[[k.inkl?'Summe Positionen inkl. MWST':'Summe Positionen',chfPdf(k.sub)],[`Unvorhergesehenes ${p.reserve??10} %`,chfPdf(k.res)]];
+    if(+p.honorar)tot.push([`Honorar / Bauleitung ${p.honorar} %`,chfPdf(k.hon)]);
+    tot.push(['Total exkl. MWST',chfPdf(k.net)],[`${k.inkl?'enthaltene ':''}MWST ${p.mwst??8.1} %`,chfPdf(k.mw)],['Total inkl. MWST',chfPdf(k.gross)]);
+    doc.autoTable({startY:y,body:tot,theme:'plain',styles:{fontSize:9,cellPadding:1.6},margin:{left:110,right:W-R},columnStyles:{1:{halign:'right'}},
+      didParseCell:d=>{if(d.row.index===tot.length-1||d.row.index===tot.length-3){d.cell.styles.fontStyle='bold'}if(d.row.index===tot.length-1){d.cell.styles.fontSize=10.5;d.cell.styles.lineWidth={top:.4};d.cell.styles.lineColor=[20,20,20]}}});
+    y=doc.lastAutoTable.finalY+8;
+    if(k.opts.length){if(y>245){doc.addPage();y=20}
+      doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(8,48,41);doc.text('Optionen',L,y);
+      doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(90);doc.text('Nicht im Total enthalten. Auf Wunsch zusätzlich ausführbar. Preise '+(k.inkl?'inkl.':'exkl.')+' MWST.',L,y+4.5);y+=8;
+      const os=[...k.opts].sort(posCmp);
+      const ob=os.map(x=>[{content:x.bkp,styles:{fontStyle:'bold',textColor:[8,48,41],cellPadding:{top:1.6,bottom:1.6,left:3.2,right:1}},tagC:p.pdfTags&&tagOf(x)?tagOf(x).color:null},{content:'',richT:x.text||'',richN:[x.notiz,p.pdfTags&&tagOf(x)?'*Markierung: '+tagOf(x).name+'*':''].filter(Boolean).join('\n')},qty(x.menge).replace(/[’\u2019]/g,"'"),(x.einheit||'').replace('\u00b2','2').replace('\u00b3','3'),chfPdf(x.ep),chfPdf(posAmt(x))]);
+      ob.push(['',{content:'Total Optionen '+(k.inkl?'inkl.':'exkl.')+' MWST',colSpan:4,styles:{fontStyle:'bold'}},{content:chfPdf(k.optT),styles:{fontStyle:'bold',halign:'right'}}]);
+      doc.autoTable({startY:y,head:[['BKP','Beschrieb','Menge','Einh.','Preis','Betrag CHF']],body:ob,theme:'plain',headStyles:head,
+        styles:{fontSize:8.5,cellPadding:1.6,lineColor:[220,224,220],lineWidth:{bottom:.1}},
+        rowPageBreak:'avoid',columnStyles:{0:{cellWidth:13},1:{cellWidth:78},2:{halign:'right',cellWidth:16},3:{cellWidth:15},4:{halign:'right',cellWidth:22},5:{halign:'right',cellWidth:26}},margin:{left:L,right:W-R},
+        didParseCell:d=>{if(d.section==='body'&&d.cell.raw&&d.cell.raw.richT!=null){const ls=cellLines(doc,d.cell.raw,78-3.3);
+          d.cell.text=[''];d.cell.styles.minCellHeight=ls.reduce((h,l)=>h+lineH(doc,l),0)+3.4}},
+        didDrawCell:d=>{if(d.section==='body'&&d.cell.raw&&d.cell.raw.tagC){doc.setFillColor(d.cell.raw.tagC);doc.rect(d.cell.x,d.cell.y+0.8,1.5,d.cell.height-1.6,'F')}
+        if(d.section==='body'&&d.cell.raw&&d.cell.raw.richT!=null){const ls=cellLines(doc,d.cell.raw,78-3.3);doc.setTextColor(20);
+          drawLines(doc,ls,d.cell.x+d.cell.padding('left'),d.cell.y+d.cell.padding('top'),null,true)}}});
+      y=doc.lastAutoTable.finalY+8}
+    if(p.pdfTags&&[...k.pos,...k.opts].some(x=>tagOf(x))){if(y>250){doc.addPage();y=20}
+      doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(8,48,41);doc.text('Zusammenfassung nach Markierung',L,y);y+=3;
+      const gm=new Map();for(const x of k.pos){const t=tagOf(x);const key=t?t.id:'';if(!gm.has(key))gm.set(key,{t,sum:0,osum:0});gm.get(key).sum+=posAmt(x)}
+      for(const x of k.opts){const t=tagOf(x);const key=t?t.id:'';if(!gm.has(key))gm.set(key,{t,sum:0,osum:0});gm.get(key).osum+=posAmt(x)}
+      const tb=[...gm.values()].sort((a,b)=>(a.t?0:1)-(b.t?0:1)||b.sum-a.sum).map(g=>[{content:g.t?g.t.name:'ohne Markierung',tagC:g.t?g.t.color:null,styles:{cellPadding:{top:1.6,bottom:1.6,left:4,right:1.6}}},chfPdf(g.sum),g.osum?chfPdf(g.osum):'–']);
+      doc.autoTable({startY:y,head:[['Markierung','Im Total','Optionen']],body:tb,theme:'plain',headStyles:head,styles:{fontSize:9,cellPadding:1.6,lineColor:[220,224,220],lineWidth:{bottom:.1}},
+        columnStyles:{1:{halign:'right',cellWidth:35},2:{halign:'right',cellWidth:35}},margin:{left:L,right:W-R},
+        didDrawCell:d=>{if(d.section==='body'&&d.cell.raw&&d.cell.raw.tagC){doc.setFillColor(d.cell.raw.tagC);doc.rect(d.cell.x+0.6,d.cell.y+1.4,2,d.cell.height-2.8,'F')}}});
+      y=doc.lastAutoTable.finalY+8}
+    if(p.vorbehalte){if(y>255){doc.addPage();y=20}doc.setFontSize(8.5);doc.setTextColor(90);doc.setFont('helvetica','bold');doc.text('Vorbehalte',L,y);y+=4;y=drawRich(doc,p.vorbehalte,L,y,R-L,8.5,3.8)+4}
+    if(y>262){doc.addPage();y=24}
+    y+=8;doc.setTextColor(20);doc.setFontSize(9);doc.setDrawColor(120);doc.setLineWidth(.2);
+    doc.text('St. Gallen, '+dch(p.datum||today()),L,y);doc.line(L,y+14,L+65,y+14);doc.line(115,y+14,R,y+14);
+    doc.setFontSize(8);doc.setTextColor(110);doc.text('Reduo GmbH, Oliver Zürcher',L,y+18);doc.text('Bauherrschaft',115,y+18);
+  }else{
+    const body=k.ctl.map(r=>[r.c,r.name+(r.ohneKv?' (kein KV-Gewerk)':''),chfPdf(r.kv),r.vg?chfPdf(r.vg):'offen',r.nt?chfPdf(r.nt):'',chfPdf(r.ab),chfPdf(r.prog),(r.dev>=0?'+':'')+chfPdf(r.dev)]);
+    body.push(['','Total Gewerke '+k.mwL+' MWST',chfPdf(k.kvT),chfPdf(k.vgT),chfPdf(k.ntT),chfPdf(k.abT),chfPdf(k.progT),(k.progT-k.kvT>=0?'+':'')+chfPdf(k.progT-k.kvT)]);
+    doc.autoTable({startY:y,head:[['Gewerk','Arbeit','KV','Vergeben','Nachträge','Abgerechnet','Prognose','Abweichung']],body,theme:'plain',headStyles:head,
+      styles:{fontSize:8.5,cellPadding:1.6,lineColor:[220,224,220],lineWidth:{bottom:.1}},
+      columnStyles:{0:{cellWidth:17},2:{halign:'right'},3:{halign:'right'},4:{halign:'right'},5:{halign:'right'},6:{halign:'right'},7:{halign:'right'}},margin:{left:L,right:W-R},
+      didParseCell:d=>{if(d.section==='head'&&d.column.index>=2)d.cell.styles.halign='right';if(d.section==='body'&&d.row.index===body.length-1){d.cell.styles.fontStyle='bold';d.cell.styles.lineWidth={top:.4};d.cell.styles.lineColor=[20,20,20]}}});
+    y=doc.lastAutoTable.finalY+5;doc.setFontSize(8);doc.setTextColor(110);
+    doc.text(doc.splitTextToSize(`Prognose = vergebener Betrag (sonst KV-Betrag) plus freigegebene Nachträge; ist mehr abgerechnet, zählt das Abgerechnete. Alle Beträge ${k.mwL} MWST.`,R-L),L,y);
+    y+=9;if(y>225){doc.addPage();y=20}
+    doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(8,48,41);doc.text('Gesamtkosten mit Reserve',L,y);y+=3;doc.setFont('helvetica','normal');
+    const sb=[['Gewerke',chfPdf(k.kvT),chfPdf(k.progT)],[`Reserve für Unvorhergesehenes ${p.reserve??10} %`+(k.resUsed?(k.resLeft<0?` (um ${chfPdf(-k.resLeft)} überschritten)`:` (beansprucht: ${chfPdf(k.resUsed)})`):''),chfPdf(k.res),chfPdf(Math.max(k.resLeft,0))]];
+    if(k.hon)sb.push([`Honorar / Bauleitung ${p.honorar} %`,chfPdf(k.hon),chfPdf(k.hon)]);
+    const tk=k.tot(k.totKv),tp=k.tot(k.totProg);sb.push(['Total exkl. MWST',chfPdf(tk.ex),chfPdf(tp.ex)],[`MWST ${p.mwst??8.1} %`,chfPdf(tk.mw),chfPdf(tp.mw)],['Total inkl. MWST',chfPdf(tk.inc),chfPdf(tp.inc)]);
+    doc.autoTable({startY:y,head:[['Beträge '+k.mwL+' MWST','KV','Prognose']],body:sb,theme:'plain',headStyles:head,styles:{fontSize:9,cellPadding:1.6,lineColor:[220,224,220],lineWidth:{bottom:.1}},
+      columnStyles:{1:{halign:'right',cellWidth:34},2:{halign:'right',cellWidth:34}},margin:{left:L,right:W-R},
+      didParseCell:d=>{if(d.section==='head'&&d.column.index>=1)d.cell.styles.halign='right';if(d.section==='body'&&(d.row.index===sb.length-1||d.row.index===sb.length-3))d.cell.styles.fontStyle='bold';if(d.section==='body'&&d.row.index===sb.length-1){d.cell.styles.lineWidth={top:.4};d.cell.styles.lineColor=[20,20,20]}}});
+    y=doc.lastAutoTable.finalY;
+    y+=12;if(k.nts.length){if(y>240){doc.addPage();y=20}doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(8,48,41);doc.text('Nachträge',L,y);y+=3;doc.setFont('helvetica','normal');
+      const nb=[...k.nts].sort((a,b)=>(+a.nr||0)-(+b.nr||0)).map(x=>[String(x.nr??''),dch(x.datum),x.bkp||'',x.titel||'',NT_ST[x.status||'offen']||'',chfPdf(x.betrag)]);
+      doc.autoTable({startY:y,head:[['Nr.','Datum','BKP','Nachtrag','Status','Betrag '+k.mwL]],body:nb,theme:'plain',headStyles:head,styles:{fontSize:8.5,cellPadding:1.6,lineColor:[220,224,220],lineWidth:{bottom:.1}},columnStyles:{0:{cellWidth:10},1:{cellWidth:20},2:{cellWidth:14},4:{cellWidth:24},5:{halign:'right',cellWidth:26}},margin:{left:L,right:W-R}})}
+  }
+  const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(7.5);doc.setTextColor(140);doc.text(`Seite ${i}/${n}`,L,287);doc.text('Reduo GmbH · Falkensteinstrasse 96, 9000 St. Gallen · oliver.zuercher@reduo.ch · reduo.ch',R,287,{align:'right'})}
+  if(preview){PV.dl=null;showPreview(kind,doc.output('arraybuffer'));return}
+  const fn=`${kind==='kv'?'KV':'Kostenstand'} ${p.nr?p.nr+' ':''}${p.name}`.replace(/[\\/:*?"<>|]/g,'-').slice(0,120)+'.pdf';
+  try{await S.dl.save({filename:fn,data:doc.output('blob')});toast('PDF gespeichert')}
+  catch(e){if(e.code!=='declined')toast('PDF konnte nicht gespeichert werden')}
+}
+
+/* ---------- Ausschreibung (Leistungsbeschriebe) & Nachträge ---------- */
+const AS_GRUND_DEF='– Allgemeine Bedingungen für Bauarbeiten SIA 118 sowie die einschlägigen SIA-Normen des Gewerks\n– Mengen sind ca.-Angaben und vor Ort zu prüfen; abgerechnet wird nach effektivem Ausmass, sofern nicht pauschal angeboten\n– Preise pro Position als Einheitspreis oder Pauschale, exkl. MWST, inkl. Transporte, Kleinmaterial, Schutzmassnahmen und Entsorgung des eigenen Abfalls\n– Abweichungen, Varianten und Vorbehalte separat und klar ausweisen\n– Optionen separat offerieren; sie werden nur auf Bestellung ausgeführt';
+const AS_BAUST_DEF='– Strom und Wasser auf der Baustelle vorhanden\n– Baustellentoilette wird durch die Bauherrschaft gestellt\n– Regieleistungen und Mehrleistungen nur nach schriftlicher Freigabe durch die Bauleitung\n– Die Baustelle ist täglich besenrein zu verlassen';
+const NT_ART=['Unvorhergesehenes','Bestellungsänderung Bauherr','Mehrmenge','Minderkosten'];
+const NT_ST={offen:'in Prüfung',freigegeben:'freigegeben',abgelehnt:'abgelehnt'};
+S.assets=null;S.ntFotos=[];S.ntNew=[];S.ntGone=[];
+/* Dateien, auf die kein Nachtrag mehr verweist, aus der Ablage entfernen */
+function ntFileIds(x){return[...((x&&x.fotos)||[]).map(f=>f&&f.id),x&&x.signed&&x.signed.id].filter(Boolean)}
+async function dropAssets(ids,opt){opt=opt||{};if(!S.assets||!S.assets.delete)return;const refs=new Set(opt.keep||[]);
+  for(const x of S.changes){if(opt.except&&opt.except(x))continue;for(const id of ntFileIds(x))refs.add(id)}
+  for(const id of new Set(ids)){if(!id||refs.has(id))continue;try{await S.assets.delete(id)}catch(e){}}}
+/* Formular leeren; hochgeladene, aber nie gespeicherte Fotos werden wieder gelöscht */
+function ntFormReset(){const neu=S.ntNew||[];S.ntFotos=[];S.ntNew=[];S.ntGone=[];if(neu.length)dropAssets(neu)}
+try{claude.use('assets').then(a=>{S.assets=a;if(S.tab==='na')render()}).catch(()=>{})}catch(e){}
+function pickFiles(accept,multi,cb){const i=document.createElement('input');i.type='file';i.accept=accept;i.multiple=!!multi;i.style.display='none';document.body.appendChild(i);
+  i.addEventListener('change',()=>{const fs=[...(i.files||[])];i.remove();if(fs.length)cb(fs)});i.click()}
+async function shrinkImg(file,max=1600){try{const bm=await createImageBitmap(file);const s=Math.min(1,max/Math.max(bm.width,bm.height));const w=Math.round(bm.width*s),h=Math.round(bm.height*s);
+  const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(bm,0,0,w,h);
+  return await new Promise(r=>c.toBlob(b=>r(b||file),'image/jpeg',0.85))}catch(e){return file}}
+async function imgData(id){const r=await fetch('/_blob/'+id);if(!r.ok)throw new Error('img');const bm=await createImageBitmap(await r.blob());
+  const c=document.createElement('canvas');c.width=bm.width;c.height=bm.height;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,bm.width,bm.height);g.drawImage(bm,0,0);
+  return{d:c.toDataURL('image/jpeg',0.85),w:bm.width,h:bm.height}}
+const lbText=x=>x.lb!=null&&String(x.lb).trim()!==''?String(x.lb):[x.text,x.notiz].filter(Boolean).join('\n');
+function asGroups(list,p){p=p||cur();const m=new Map();for(const x of list){const c=gwOf(p,x.bkp);if(!m.has(c))m.set(c,[]);m.get(c).push(x)}
+  for(const l of m.values())l.sort((a,b)=>(!!a.option-!!b.option)||posCmp(a,b));
+  return new Map([...m.entries()].sort((a,b)=>bkpCmp(a[0],b[0])))}
+function asLabel(p,code,list){const defs=new Set(list.map(x=>gwKey(x.bkp)));return{codes:gwCodes(code,defs),name:gwName(p,code,defs),merged:defs.size>1}}
+async function saveProj(patch){const p=cur();if(!p)return false;const d={...p,...patch};delete d.id;return save('projects',p.id,d)}
+async function savePos(x,patch){const d={...x,...patch};delete d.id;return save('positions',x.id,d)}
+function asView(p,k){
+  const all=[...k.pos,...k.opts];S.asDraft=S.asDraft||{};
+  const form=`<p class="steps">Aus den KV-Positionen entsteht pro Gewerk ein Leistungsbeschrieb <b>ohne Preise</b> – bereit für 2–3 Offertanfragen. Texte lassen sich pro Position anpassen, ohne den KV zu ändern. Interne Rechenzeilen gehören nicht in den Beschrieb: dafür «Text anpassen».</p>
+  <form class="form" id="fAs" autocomplete="off">
+    <label>Offerteingabe bis<input id="asFrist" type="date" value="${esc(p.asFrist||'')}"></label>
+    <label>Ausführung (Zeitraum)<input id="asAusf" value="${esc(p.asAusf||'')}" placeholder="z. B. Februar – April 2027"></label>
+    <label class="wide">Besichtigung<input id="asBesich" value="${esc(p.asBesich??'nach Vereinbarung mit der Bauleitung')}"></label>
+    <label class="wide"><span class="lrow">Grundlagen der Offerte (für alle Gewerke)${fmtBtns('asGrund')}</span><textarea id="asGrund" rows="5">${esc(p.asGrund??AS_GRUND_DEF)}</textarea></label>
+    <label class="wide"><span class="lrow">Baustellenbedingungen (für alle Gewerke)${fmtBtns('asBaust')}</span><textarea id="asBaust" rows="4">${esc(p.asBaust??AS_BAUST_DEF)}</textarea></label>
+    <div class="wide" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" type="submit">Angaben speichern</button><button class="btn" type="button" data-a="lb-prev" data-code="__all">Vorschau alle Gewerke</button><button class="btn" type="button" data-a="lb-pdf" data-code="__all">Alle als PDF</button></div>
+  </form>`;
+  if(!all.length)return form+`<div class="empty"><h2>Noch keine Positionen</h2><p>Erfasse zuerst den KV – daraus entstehen die Leistungsbeschriebe.</p></div>`;
+  const skip=new Set(p.asSkip||[]);const G=asGroups(all,p);let html=Object.keys(p.gwMap||{}).length?'<p class="steps">Die Gewerke dieses Projekts weichen von der Standard-Gruppierung ab. <button class="btn ghost" data-a="gw-reset">Standard wiederherstellen</button></p>':'';const skipped=[];const allKeys=[...G.keys()];
+  for(const [code,list] of G){
+    if(skip.has(code)){skipped.push(code);continue}
+    let n=0;
+    const rowsH=list.map(x=>{const off=!!x.lbSkip;const nr=off?'–':code+'.'+(++n);const ed=S.edit.lb===x.id;
+      const txt=ed?`<textarea class="lbed" id="lbEd">${esc(S.lbDraft??lbText(x))}</textarea><div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><button class="btn primary" data-a="lb-save" data-id="${esc(x.id)}">Text speichern</button><button class="btn" data-a="lb-cancel">Abbrechen</button>${x.lb?`<button class="btn ghost" data-a="lb-reset" data-id="${esc(x.id)}">KV-Text verwenden</button>`:''}</div><span class="note">**fett** und *kursiv* möglich. Der KV bleibt unverändert.</span>`
+        :(x.lb?`<span class="note" style="color:var(--ink)">${rich(x.lb)}</span><span class="note"><span class="pill">eigener Text</span></span>`:`${x.text?`<span class="desc">${rich(x.text)}</span>`:''}${x.notiz?`<span class="note">${rich(x.notiz)}</span>`:''}${!x.text&&!x.notiz?'<span class="note">ohne Beschrieb – bitte Text anpassen</span>':''}`);
+      return `<tr class="pos${off?' skip':''}"><td class="mono">${nr}${x.option?'<br><span class="pill">Option</span>':''}</td><td>${txt}</td><td class="num">${qty(x.menge)}</td><td>${esc(x.einheit||'')}</td>
+        <td class="act">${ed?'':`<button class="btn ghost" data-a="lb-edit" data-id="${esc(x.id)}">Text anpassen</button>`}<button class="btn ghost" data-a="lb-skip" data-id="${esc(x.id)}">${off?'Aufnehmen':'Weglassen'}</button></td></tr>`}).join('');
+    const lab=asLabel(p,code,list),bk=[...new Set(list.map(x=>String(x.bkp).trim()))].filter(b=>b!==code).sort(bkpCmp);
+    const tools=`<div class="gwtools"><select class="gwMerge" data-code="${esc(code)}" aria-label="Gewerk ${esc(code)} mit einem anderen zusammenlegen"><option value="">Zusammenlegen mit …</option>${allKeys.filter(c=>c!==code).map(c=>`<option value="${esc(c)}">${esc(c+' · '+asLabel(p,c,G.get(c)).name)}</option>`).join('')}</select>${bk.length?`<select class="gwSplit" aria-label="BKP aus Gewerk ${esc(code)} abtrennen"><option value="">BKP abtrennen …</option>${bk.map(b=>`<option value="${esc(b)}">${esc(b+' · '+bkpName(b))}</option>`).join('')}</select>`:''}${lab.merged?`<input class="gwName" data-code="${esc(code)}" aria-label="Bezeichnung des Gewerks" placeholder="Eigene Bezeichnung (optional)" value="${esc((p.gwNames||{})[code]||'')}">`:''}</div>`;
+    html+=`<section class="gw"><div class="gwh"><h3><span class="mono">BKP ${esc(lab.codes)}</span>${esc(lab.name)}</h3>
+      <button class="btn" data-a="lb-prev" data-code="${esc(code)}">Vorschau</button><button class="btn primary" data-a="lb-pdf" data-code="${esc(code)}">PDF</button><button class="btn ghost" data-a="as-skip" data-code="${esc(code)}">Nicht ausschreiben</button></div>${tools}
+      <textarea class="asIntro" id="asI-${esc(code)}" data-code="${esc(code)}" placeholder="Einleitung für dieses Gewerk (optional): Umfang, Qualität, Schnittstellen zu anderen Gewerken">${esc(S.asDraft[S.cur+'|'+code]??(p.asIntro||{})[code]??'')}</textarea>
+      <div class="tw"><table><thead><tr><th>Pos.</th><th>Leistung</th><th class="num">Menge</th><th>Einh.</th><th></th></tr></thead><tbody>${rowsH}</tbody></table></div></section>`}
+  if(skipped.length)html+=`<h3 class="sub">Nicht ausgeschrieben</h3><div class="tw"><table><tbody>${skipped.map(c=>`<tr class="pos"><td class="code">${esc(c)}</td><td>${esc(asLabel(p,c,G.get(c)).name)}<span class="note">${G.get(c).length} ${G.get(c).length===1?'Position':'Positionen'} · direkt bestellt oder anders vergeben</span></td><td class="act"><button class="btn ghost" data-a="as-unskip" data-code="${esc(c)}">Wieder ausschreiben</button></td></tr>`).join('')}</tbody></table></div>`;
+  return form+html}
+function ntNext(){return rows('changes').reduce((m,x)=>Math.max(m,+x.nr||0),0)+1}
+function ntView(p,k){
+  const e=S.edit.nt?S.changes.find(x=>x.id===S.edit.nt):null;
+  const form=`<p class="steps">Ablauf: Nachtrag mit Fotos erfassen → PDF an die Bauherrschaft → unterschriebenes Dokument mit «Unterschrift ablegen» hochladen (wird automatisch freigegeben) → <b>erst dann ausführen</b>. Freigegebene Nachträge fliessen automatisch in die Prognose der Kostenkontrolle.</p>
+  <form class="form" id="fNt" autocomplete="off">
+   <label>Nachtrag Nr.<input id="ntNr" inputmode="numeric" required value="${esc(e?.nr??ntNext())}"></label>
+   <label>Datum<input id="ntDat" type="date" value="${esc(e?.datum||today())}"></label>
+   ${gwField('nt',p,k,e?.bkp)}
+   <label>Unternehmer<input id="ntFirma" value="${esc(e?.firma||'')}"></label>
+   <label>Art<select id="ntArt">${NT_ART.map(a=>`<option${(e?.art||NT_ART[0])===a?' selected':''}>${a}</option>`).join('')}</select></label>
+   <label>Betrag ${k.mwL} MWST<input id="ntBetrag" inputmode="decimal" required value="${esc(e?.betrag??'')}" placeholder="Minderkosten mit −"></label>
+   <label class="wide">Titel<input id="ntTitel" required value="${esc(e?.titel||'')}" placeholder="z. B. Ersatz Balken 1.OG"></label>
+   <label class="wide"><span class="lrow">Begründung / Beschrieb${fmtBtns('ntGrund')}</span><textarea id="ntGrund" rows="4" placeholder="Was wurde festgestellt? Warum ist es nötig? Was wird gemacht?">${esc(e?.grund||'')}</textarea></label>
+   ${e?`<label>Status<select id="ntSt">${Object.keys(NT_ST).map(s=>`<option value="${s}"${(e.status||'offen')===s?' selected':''}>${NT_ST[s]}</option>`).join('')}</select></label>
+   <label>Freigabe am<input id="ntFDat" type="date" value="${esc(e.freigabeDatum||'')}"></label>
+   <label class="wide">Freigabe durch / Notiz<input id="ntFVon" value="${esc(e.freigabeVon||'')}" placeholder="z. B. M. Steiner per E-Mail"></label>`:''}
+   <div class="wide"><span class="lrow">Fotos (erscheinen im PDF als Fotodokumentation)</span><div class="ntf">${(S.ntFotos||[]).map((f,i)=>`<figure><img src="/_blob/${esc(f.id)}" alt="Foto ${i+1}"><button type="button" class="fx" data-a="nt-foto-del" data-i="${i}" title="Foto entfernen" aria-label="Foto ${i+1} entfernen">×</button><figcaption>Foto ${i+1}</figcaption></figure>`).join('')}<button type="button" class="btn" data-a="nt-foto-add"${S.assets?'':' disabled title="Fotos sind in dieser Ansicht nicht möglich"'}>+ Fotos hinzufügen</button></div></div>
+   <div class="wide" style="display:flex;gap:8px"><button class="btn primary" type="submit">${e?'Speichern':'Nachtrag erfassen'}</button>${e?'<button class="btn" type="button" data-a="nt-cancel">Abbrechen</button>':''}</div>
+  </form>`;
+  const list=[...rows('changes')].sort((a,b)=>(+b.nr||0)-(+a.nr||0));
+  if(!list.length)return form+`<div class="empty"><h2>Noch keine Nachträge</h2><p>Mehrkosten durch Unvorhergesehenes oder Bestellungsänderungen hier erfassen und vor der Ausführung freigeben lassen.</p></div>`;
+  const sum=s=>list.filter(x=>(x.status||'offen')===s).reduce((a,x)=>a+(+x.betrag||0),0);
+  const box=`<div class="ntsum"><div><div class="l">Freigegeben ${k.mwL}</div><div class="v">${chf(sum('freigegeben'))}</div></div><div><div class="l">In Prüfung exkl.</div><div class="v">${chf(sum('offen'))}</div></div><div><div class="l">Abgelehnt exkl.</div><div class="v">${chf(sum('abgelehnt'))}</div></div><div><div class="l">Prognose Gesamtkosten</div><div class="v">${chf(k.progT)}</div></div></div>`;
+  const pill=s=>`<span class="pill${s==='freigegeben'?' good':s==='abgelehnt'?' bad':''}">${NT_ST[s]||s}</span>`;
+  const trs=list.map(x=>{const s=x.status||'offen';return `<tr class="pos"><td class="mono">${esc(x.nr)}</td><td class="mono">${esc(dch(x.datum))}</td><td class="code">${esc(x.bkp)}</td><td><span class="desc">${esc(x.titel)}</span><span class="note">${[x.art,x.firma].filter(Boolean).map(esc).join(' · ')}</span>${x.grund?`<span class="note">${rich(x.grund)}</span>`:''}${s!=='offen'&&x.freigabeDatum?`<span class="note">${s==='freigegeben'?'Freigegeben':'Abgelehnt'} am ${esc(dch(x.freigabeDatum))}${x.freigabeVon?' · '+esc(x.freigabeVon):''}</span>`:''}${x.fotos&&x.fotos.length?`<span class="note">${x.fotos.length} ${x.fotos.length===1?'Foto':'Fotos'}</span>`:''}${x.signed?`<span class="note ntdoc"><a href="/_blob/${esc(x.signed.id)}" target="_blank" rel="noopener">Unterschriebenes Dokument öffnen</a> · abgelegt ${esc(dch(x.signed.datum))}</span>`:''}</td><td class="num">${chf(x.betrag)}</td><td>${pill(s)}</td>
+   <td class="act"><button class="btn ghost" data-a="nt-prev" data-id="${esc(x.id)}">Vorschau</button><button class="btn ghost" data-a="nt-pdf" data-id="${esc(x.id)}">PDF</button>${s==='offen'?`<button class="btn ghost" data-a="nt-ok" data-id="${esc(x.id)}">Freigeben</button><button class="btn ghost" data-a="nt-no" data-id="${esc(x.id)}">Ablehnen</button>`:`<button class="btn ghost" data-a="nt-open" data-id="${esc(x.id)}">Zurück auf offen</button>`}<button class="btn ghost" data-a="nt-sign" data-id="${esc(x.id)}"${S.assets?'':' disabled'}>${x.signed?'Unterschrift ersetzen':'Unterschrift ablegen'}</button><button class="btn ghost" data-a="nt-edit" data-id="${esc(x.id)}">Bearbeiten</button><button class="btn ghost danger" data-a="del" data-c="changes" data-id="${esc(x.id)}">Löschen</button></td></tr>`}).join('');
+  return form+box+`<div class="tw"><table><thead><tr><th>Nr.</th><th>Datum</th><th>BKP</th><th>Nachtrag</th><th class="num">Betrag ${k.mwL}</th><th>Status</th><th></th></tr></thead><tbody>${trs}</tbody></table></div>`}
+document.addEventListener('submit',async ev=>{const f=ev.target;
+  if(f.id==='fAs'){if(await saveProj({asFrist:$('#asFrist').value,asAusf:$('#asAusf').value.trim(),asBesich:$('#asBesich').value.trim(),asGrund:$('#asGrund').value,asBaust:$('#asBaust').value}))toast('Angaben gespeichert');return}
+  if(f.id==='fNt'){const id=S.edit.nt||uid();const old=S.changes.find(x=>x.id===id);
+    const nr0=pnum($('#ntNr').value)||ntNext();if(rows('changes').some(z=>z.id!==id&&(+z.nr||0)===nr0)){toast('Nachtrag Nr. '+nr0+' gibt es in diesem Projekt schon');$('#ntNr').focus();return}
+    const d={...(old||{}),pid:S.cur,nr:pnum($('#ntNr').value)||ntNext(),datum:$('#ntDat').value,bkp:gwRead('nt'),firma:$('#ntFirma').value.trim(),art:$('#ntArt').value,betrag:pnum($('#ntBetrag').value),titel:$('#ntTitel').value.trim(),grund:$('#ntGrund').value.trim(),status:old?.status||'offen',freigabeDatum:old?.freigabeDatum||'',freigabeVon:old?.freigabeVon||'',createdAt:old?.createdAt||new Date().toISOString()};
+    if($('#ntSt')){d.status=$('#ntSt').value;d.freigabeDatum=$('#ntFDat').value;d.freigabeVon=$('#ntFVon').value.trim()}
+    d.fotos=[...(S.ntFotos||[])];delete d.id;if(!d.bkp)return;if(await save('changes',id,d)){const gone=S.ntGone||[];S.edit.nt=null;S.ntFotos=[];S.ntNew=[];S.ntGone=[];if(gone.length)dropAssets(gone,{except:z=>z.id===id,keep:ntFileIds(d)});toast(old?'Nachtrag gespeichert':'Nachtrag erfasst');render()}}
+});
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='lbEd')S.lbDraft=t.value;
+  if(t.classList&&t.classList.contains('asIntro')){(S.asDraft=S.asDraft||{})[S.cur+'|'+t.dataset.code]=t.value}});
+document.addEventListener('change',async e=>{const t=e.target;if(!(t.classList&&t.classList.contains('asIntro')))return;const p=cur();if(!p)return;
+  const m={...(p.asIntro||{})};m[t.dataset.code]=t.value;if(await saveProj({asIntro:m})){delete S.asDraft[S.cur+'|'+t.dataset.code];toast('Einleitung gespeichert')}});
+document.addEventListener('click',async ev=>{const b=ev.target.closest&&ev.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,id=b.dataset.id,code=b.dataset.code;
+  if(a==='lb-edit'){S.edit.lb=id;S.lbDraft=null;lastFocus='lbEd';render();return}
+  if(a==='lb-cancel'){S.edit.lb=null;S.lbDraft=null;render();return}
+  if(a==='lb-save'||a==='lb-reset'){const x=S.positions.find(z=>z.id===id);if(!x)return;let v='';
+    if(a==='lb-save'){v=$('#lbEd').value.trim();if(v===[x.text,x.notiz].filter(Boolean).join('\n').trim())v=''}
+    if(await savePos(x,{lb:v})){S.edit.lb=null;S.lbDraft=null;toast(v?'Text für Leistungsbeschrieb gespeichert':'KV-Text wird verwendet');render()}return}
+  if(a==='lb-skip'){const x=S.positions.find(z=>z.id===id);if(x)await savePos(x,{lbSkip:!x.lbSkip});return}
+  if(a==='as-skip'||a==='as-unskip'){const p=cur();if(!p)return;const s=new Set(p.asSkip||[]);if(a==='as-skip')s.add(code);else s.delete(code);
+    if(await saveProj({asSkip:[...s]}))toast(a==='as-skip'?'Gewerk wird nicht ausgeschrieben':'Gewerk wieder in der Ausschreibung');return}
+  if(a==='lb-pdf'||a==='lb-prev'){makeLbPdf(code,a==='lb-prev');return}
+  if(a==='nt-edit'){ntFormReset();S.edit.nt=id;S.ntFotos=[...((S.changes.find(z=>z.id===id)||{}).fotos||[])];lastFocus='ntTitel';render();const f=$('#fNt');if(f)window.scrollTo({top:f.getBoundingClientRect().top+scrollY-20});return}
+  if(a==='nt-cancel'){S.edit.nt=null;ntFormReset();render();return}
+  if(a==='nt-foto-add'){if(!S.assets){toast('Fotos sind in dieser Ansicht nicht möglich');return}
+    pickFiles('image/*',true,async fs=>{let n=0;toast('Fotos werden hochgeladen …');for(const f of fs){try{const r=await S.assets.upload(await shrinkImg(f));(S.ntFotos=S.ntFotos||[]).push({id:r.id,name:f.name});S.ntNew.push(r.id);n++;render()}catch(e){toast('Foto «'+f.name+'» konnte nicht hochgeladen werden')}}
+      if(n)toast(n+(n===1?' Foto':' Fotos')+' hinzugefügt – Nachtrag noch speichern')});return}
+  if(a==='nt-foto-del'){const g=(S.ntFotos||[]).splice(+b.dataset.i,1)[0];if(g&&g.id){if(S.ntNew.includes(g.id)){S.ntNew=S.ntNew.filter(z=>z!==g.id);dropAssets([g.id])}else S.ntGone.push(g.id)}render();return}
+  if(a==='nt-sign'){if(!S.assets){toast('Hochladen ist in dieser Ansicht nicht möglich');return}const x=S.changes.find(z=>z.id===id);if(!x)return;
+    pickFiles('application/pdf,image/*',false,async fs=>{const f=fs[0];toast('Dokument wird abgelegt …');
+      try{const blob=f.type&&f.type.startsWith('image/')?await shrinkImg(f,2400):f;const r=await S.assets.upload(blob);const cur0=S.changes.find(z=>z.id===x.id)||x;
+        const d={...cur0,signed:{id:r.id,name:f.name,datum:today()},status:'freigegeben',freigabeDatum:cur0.status==='freigegeben'&&cur0.freigabeDatum?cur0.freigabeDatum:today(),freigabeVon:cur0.freigabeVon||'unterschriebenes Dokument abgelegt'};delete d.id;
+        if(await save('changes',x.id,d)){toast('Unterschrift abgelegt – Nachtrag freigegeben und in der Kostenkontrolle');if(cur0.signed&&cur0.signed.id&&cur0.signed.id!==r.id)dropAssets([cur0.signed.id],{except:z=>z.id===x.id,keep:ntFileIds(d)})}}catch(e){toast('Dokument konnte nicht abgelegt werden')}});return}
+  if(a==='nt-ok'||a==='nt-no'||a==='nt-open'){const x=S.changes.find(z=>z.id===id);if(!x)return;const st=a==='nt-ok'?'freigegeben':a==='nt-no'?'abgelehnt':'offen';
+    const d={...x,status:st,freigabeDatum:st==='offen'?'':today()};delete d.id;if(await save('changes',id,d))toast(st==='freigegeben'?'Nachtrag freigegeben – zählt jetzt in der Prognose':st==='abgelehnt'?'Nachtrag abgelehnt':'Nachtrag wieder offen');return}
+  if(a==='nt-pdf'||a==='nt-prev'){makeNtPdf(id,a==='nt-prev');return}
+});
+function pdfHead(doc,title,sub){const L=20,R=190;let y=18;
+  try{doc.addImage(LOGO_PDF,'PNG',L,y-8,32,32*160/548)}catch(err){doc.setFont('helvetica','bold');doc.setFontSize(14);doc.text('Reduo GmbH',L,y)}
+  doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(90);
+  doc.text(['Reduo GmbH','Falkensteinstrasse 96','9000 St. Gallen','079 794 57 36'],R,y-9,{align:'right'});
+  doc.setDrawColor(8,48,41);doc.setLineWidth(0.8);doc.line(L,y+5,R,y+5);
+  y+=15;doc.setTextColor(20);doc.setFont('helvetica','bold');doc.setFontSize(16);doc.text(title,L,y);
+  if(sub){y+=7;doc.setFontSize(11);const t=doc.splitTextToSize(sub,R-L);doc.text(t,L,y);y+=(t.length-1)*5}
+  doc.setFont('helvetica','normal');return y+6}
+function pdfFoot(doc){const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(7.5);doc.setTextColor(140);doc.text(`Seite ${i}/${n}`,20,287);doc.text('Reduo GmbH · Falkensteinstrasse 96, 9000 St. Gallen · oliver.zuercher@reduo.ch · reduo.ch',190,287,{align:'right'})}}
+function metaTable(doc,y,rws){const r=rws.filter(x=>x[1]!=null&&String(x[1]).trim()!=='');
+  doc.autoTable({startY:y,body:r.map(([a,b])=>[a,String(b)]),theme:'plain',styles:{fontSize:9,cellPadding:{top:.9,bottom:.9,left:0,right:2},textColor:[20,20,20]},columnStyles:{0:{cellWidth:36,textColor:[110,110,110]}},margin:{left:20,right:20}});
+  return doc.lastAutoTable.finalY+4}
+function secTitle(doc,y,t){if(y>262){doc.addPage();y=20}doc.setFont('helvetica','bold');doc.setFontSize(10.5);doc.setTextColor(8,48,41);doc.text(t,20,y);doc.setFont('helvetica','normal');doc.setTextColor(20);return y+5}
+async function outPdf(doc,fn,kind,preview,again){if(preview){PV.dl=again;showPreview(kind,doc.output('arraybuffer'));return}
+  if(!S.dl){toast('Download ist in dieser Ansicht nicht möglich');return}
+  try{await S.dl.save({filename:fn.replace(/[\\/:*?"<>|]/g,'-').replace(/\s+/g,' ').trim().slice(0,120)+'.pdf',data:doc.output('blob')});toast('PDF gespeichert')}catch(e){if(e.code!=='declined')toast('PDF konnte nicht gespeichert werden')}}
+const PDF_HEAD={fillColor:[236,239,236],textColor:[60,60,60],fontStyle:'bold',fontSize:8};
+const lineUnder=(doc,c)=>{doc.setDrawColor(150);doc.setLineWidth(.15);doc.line(c.x+1,c.y+c.height-1.2,c.x+c.width-1,c.y+c.height-1.2)};
+function lbTable(doc,y,items){
+  const body=items.map(({x,nr})=>{const own=x.lb&&String(x.lb).trim();return[{content:nr+(x.option?'\nOption':''),styles:{fontStyle:'bold',textColor:[8,48,41]}},{content:'',richT:own?'':(x.text||''),richN:own?String(x.lb):(x.notiz||'')},qty(x.menge).replace(/[’’]/g,"'"),(x.einheit||'').replace('²','2').replace('³','3'),'','']});
+  doc.autoTable({startY:y,head:[['Pos.','Leistung','Menge','Einh.','EP CHF','Betrag CHF']],body,theme:'plain',headStyles:PDF_HEAD,
+    styles:{fontSize:8.5,cellPadding:1.6,lineColor:[205,210,205],lineWidth:{bottom:.1}},rowPageBreak:'avoid',
+    columnStyles:{0:{cellWidth:16},1:{cellWidth:84},2:{halign:'right',cellWidth:16},3:{cellWidth:14},4:{cellWidth:20},5:{cellWidth:20}},margin:{left:20,right:20},
+    didParseCell:d=>{if(d.section==='body'&&d.cell.raw&&d.cell.raw.richT!=null){const ls=cellLines(doc,d.cell.raw,84-3.3);d.cell.text=[''];d.cell.styles.minCellHeight=Math.max(ls.reduce((h,l)=>h+lineH(doc,l),0)+3.4,8)}},
+    didDrawCell:d=>{if(d.section!=='body')return;if(d.cell.raw&&d.cell.raw.richT!=null){const ls=cellLines(doc,d.cell.raw,84-3.3);doc.setTextColor(20);drawLines(doc,ls,d.cell.x+d.cell.padding('left'),d.cell.y+d.cell.padding('top'),null,true)}
+      if(d.column.index>=4)lineUnder(doc,d.cell)}});
+  return doc.lastAutoTable.finalY}
+function lbPage(doc,p,code,list){
+  const lab=asLabel(p,code,list);let y=pdfHead(doc,'Leistungsbeschrieb / Offertanfrage','BKP '+lab.codes+' '+lab.name);
+  y=metaTable(doc,y,[['Objekt',p.adresse||p.name],['Projekt',p.adresse?p.name:''],['Vorhaben',plainRich(p.beschrieb||'')],['Bauherr',p.bauherr],['Bauleitung','Reduo GmbH, Oliver Zürcher, 079 794 57 36, oliver.zuercher@reduo.ch'],['Offerteingabe bis',p.asFrist?dch(p.asFrist)+', an die Bauleitung':'nach Vereinbarung'],['Ausführung',p.asAusf],['Besichtigung',p.asBesich??'nach Vereinbarung mit der Bauleitung']]);
+  const intro=(p.asIntro||{})[code];if(intro&&intro.trim()){y=drawRich(doc,intro,20,y+1,170,9,4.2)+2}
+  let n=0;const items=list.filter(x=>!x.lbSkip).map(x=>({x,nr:code+'.'+(++n)}));
+  const main=items.filter(i=>!i.x.option),opt=items.filter(i=>i.x.option);
+  if(main.length){y=secTitle(doc,y+2,'Leistungen');y=lbTable(doc,y,main)+4}
+  if(opt.length){y=secTitle(doc,y+2,'Optionen (separat offerieren, nicht im Total)');y=lbTable(doc,y,opt)+4}
+  if(y>228){doc.addPage();y=20}
+  const tot=[['Total Leistungen exkl. MWST',''],['Rabatt  ______ %',''],['Skonto  ______ %',''],['MWST '+(p.mwst??8.1)+' %',''],['Total inkl. MWST','']];
+  doc.autoTable({startY:y,body:tot,theme:'plain',styles:{fontSize:9,cellPadding:{top:2.2,bottom:2.2,left:1.6,right:1.6}},margin:{left:100,right:20},columnStyles:{1:{cellWidth:40}},
+    didParseCell:d=>{if(d.row.index===0||d.row.index===tot.length-1)d.cell.styles.fontStyle='bold'},didDrawCell:d=>{if(d.column.index===1)lineUnder(doc,d.cell)}});
+  y=doc.lastAutoTable.finalY+6;
+  const g=p.asGrund??AS_GRUND_DEF;if(g&&g.trim()){y=secTitle(doc,y,'Grundlagen der Offerte');y=drawRich(doc,g,20,y,170,8.5,3.9)+3}
+  const bs=p.asBaust??AS_BAUST_DEF;if(bs&&bs.trim()){y=secTitle(doc,y,'Baustellenbedingungen');y=drawRich(doc,bs,20,y,170,8.5,3.9)+3}
+  if(y>245){doc.addPage();y=24}
+  y+=6;doc.setFontSize(9);doc.setTextColor(20);doc.text('Unternehmer (Firma, Adresse):',20,y);doc.setDrawColor(120);doc.setLineWidth(.2);doc.line(70,y+0.5,190,y+0.5);
+  y+=16;doc.line(20,y,85,y);doc.line(115,y,190,y);doc.setFontSize(8);doc.setTextColor(110);doc.text('Ort, Datum',20,y+4);doc.text('Stempel und Unterschrift Unternehmer',115,y+4)}
+function makeLbPdf(code,preview){const p=cur();if(!p)return;if(!window.jspdf){toast('PDF-Werkzeug nicht geladen');return}
+  const G=asGroups(rows('positions'),p);const skip=new Set(p.asSkip||[]);
+  const codes=code==='__all'?[...G.keys()].filter(c=>!skip.has(c)&&G.get(c).some(x=>!x.lbSkip)):[code];
+  if(!codes.length||!G.get(codes[0])){toast('Keine Positionen zum Ausschreiben');return}
+  const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'mm',format:'a4'});
+  codes.forEach((c,i)=>{if(i)doc.addPage();lbPage(doc,p,c,G.get(c))});pdfFoot(doc);
+  const fn=code==='__all'?`Leistungsbeschriebe ${p.nr||''} ${p.name}`:`Leistungsbeschrieb BKP ${code} ${asLabel(p,code,G.get(code)).name} ${p.nr||''}`;
+  outPdf(doc,fn,'lb',preview,()=>makeLbPdf(code,false))}
+async function makeNtPdf(id,preview){const p=cur();const x=S.changes.find(z=>z.id===id);if(!p||!x)return;if(!window.jspdf){toast('PDF-Werkzeug nicht geladen');return}
+  const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'mm',format:'a4'});const k=calc(p);
+  let y=pdfHead(doc,'Nachtrag Nr. '+(x.nr??''),p.name);
+  y=metaTable(doc,y,[['Objekt',p.adresse],['Bauherr',p.bauherr],['Projekt-Nr.',p.nr],['Datum',dch(x.datum)],['Gewerk','BKP '+gwOf(p,x.bkp)+' '+((k.row(gwOf(p,x.bkp))||{}).name||bkpName(x.bkp)||'')],['Unternehmer',x.firma],['Art',x.art]]);
+  y=secTitle(doc,y+2,x.titel||'Beschrieb');if(x.grund){y=drawRich(doc,x.grund,20,y,170,9.5,4.4)+3}
+  const fotos=x.fotos||[];if(fotos.length){doc.setFontSize(9);doc.setTextColor(90);doc.text('Beilage: Fotodokumentation ('+fotos.length+(fotos.length===1?' Foto':' Fotos')+')',20,y+1);doc.setTextColor(20);y+=6}
+  const b=+x.betrag||0,nt=k.inkl?{inc:r2(b),ex:r2(b/(1+k.rate)),get mw(){return r2(this.inc-this.ex)}}:{ex:r2(b),mw:r2(b*k.rate),get inc(){return r2(this.ex+this.mw)}};
+  y=secTitle(doc,y+3,'Kosten');
+  const t1=[['Betrag Nachtrag exkl. MWST',chfPdf(nt.ex)],[`MWST ${p.mwst??8.1} %`,chfPdf(nt.mw)],['Betrag Nachtrag inkl. MWST',chfPdf(nt.inc)]];
+  doc.autoTable({startY:y,body:t1,theme:'plain',styles:{fontSize:9.5,cellPadding:1.6},margin:{left:20,right:20},columnStyles:{1:{halign:'right',cellWidth:40}},
+    didParseCell:d=>{if(d.row.index===t1.length-1){d.cell.styles.fontStyle='bold';d.cell.styles.lineWidth={top:.4};d.cell.styles.lineColor=[20,20,20]}}});
+  y=doc.lastAutoTable.finalY+6;
+  const ok=rows('changes').filter(z=>z.status==='freigegeben'&&z.id!==x.id).reduce((a,z)=>a+(+z.betrag||0),0);
+  y=secTitle(doc,y,'Auswirkung auf die Gesamtkosten ('+(k.inkl?'inkl.':'exkl.')+' MWST)');
+  const t2=[['Kostenvoranschlag (Summe Positionen)',chfPdf(k.kvT)],['Bisher freigegebene Nachträge',chfPdf(ok)],['Dieser Nachtrag',chfPdf(b)],['Stand inkl. Nachträge',chfPdf(k.kvT+ok+b)]];
+  doc.autoTable({startY:y,body:t2,theme:'plain',styles:{fontSize:9,cellPadding:1.4},margin:{left:20,right:20},columnStyles:{1:{halign:'right',cellWidth:40}},
+    didParseCell:d=>{if(d.row.index===t2.length-1){d.cell.styles.fontStyle='bold';d.cell.styles.lineWidth={top:.3};d.cell.styles.lineColor=[20,20,20]}}});
+  y=doc.lastAutoTable.finalY+4;
+  if(y>222){doc.addPage();y=24}
+  y=secTitle(doc,y+6,'Freigabe durch die Bauherrschaft');
+  const st=x.status||'offen';doc.setFontSize(9);doc.setTextColor(20);doc.setDrawColor(60);doc.setLineWidth(.3);
+  const box=(yy,on,t)=>{doc.rect(20,yy-3.2,3.6,3.6);if(on){doc.line(20.6,yy-2.6,23,yy-0.2);doc.line(23,yy-2.6,20.6,yy-0.2)}doc.text(t,26,yy)};
+  box(y+1,st==='freigegeben','Freigegeben – die Arbeiten dürfen ausgeführt werden');y+=7;box(y+1,st==='abgelehnt','Abgelehnt');y+=6;
+  if(st!=='offen'&&x.freigabeDatum){doc.setTextColor(90);doc.text(`${st==='freigegeben'?'Freigegeben':'Abgelehnt'} am ${dch(x.freigabeDatum)}${x.freigabeVon?' – '+x.freigabeVon:''}`,20,y+1);doc.setTextColor(20);y+=6}
+  y+=4;doc.text('Bemerkungen:',20,y);doc.setLineWidth(.2);doc.setDrawColor(120);doc.line(44,y+0.5,190,y+0.5);doc.line(20,y+8,190,y+8);
+  y+=26;doc.line(20,y,85,y);doc.line(115,y,190,y);doc.setFontSize(8);doc.setTextColor(110);doc.text('Ort, Datum – Reduo GmbH, Bauleitung',20,y+4);doc.text('Ort, Datum – Unterschrift Bauherrschaft',115,y+4);
+  doc.setFontSize(8.5);doc.setTextColor(90);doc.text('Bitte unterschrieben retournieren an Reduo GmbH, oliver.zuercher@reduo.ch',20,y+12);
+  if(fotos.length){toast('Fotos werden ins PDF eingefügt …');doc.addPage();let fy=pdfHead(doc,'Fotodokumentation','Nachtrag Nr. '+(x.nr??'')+(x.titel?' – '+x.titel:''));let col=0,rowH=0;
+    for(let i=0;i<fotos.length;i++){let im;try{im=await imgData(fotos[i].id)}catch(e){continue}
+      let w=82,h=w*im.h/im.w;if(h>100){h=100;w=h*im.w/im.h}
+      if(fy+h+8>280){if(col===1){col=0;rowH=0}doc.addPage();fy=20}
+      const xx=col?108:20;doc.addImage(im.d,'JPEG',xx,fy,w,h);doc.setFontSize(8);doc.setTextColor(110);doc.text('Foto '+(i+1),xx,fy+h+4);
+      rowH=Math.max(rowH,h+9);if(col){fy+=rowH;rowH=0;col=0}else col=1}}
+  pdfFoot(doc);
+  outPdf(doc,`Nachtrag ${x.nr??''} ${p.nr||''} ${x.titel||''}`,'nt',preview,()=>makeNtPdf(id,false))}
+
+/* ---------- Datensicherung: Export (JSON, Excel) und Wiederherstellung ---------- */
+const BK_COLLS=['projects','positions','offers','invoices','changes','prices','tags'];
+const BK_NAMES={projects:'Projekte',positions:'Positionen',offers:'Offerten',invoices:'Rechnungen',changes:'Nachträge',prices:'Preise',tags:'Markierungen'};
+const BK_FORMAT='reduo-kostenplaner-sicherung';
+S.bk=null;
+function bkStamp(){const d=new Date(),z=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())} ${z(d.getHours())}${z(d.getMinutes())}`}
+/* Schlüssel sortiert, damit zwei gleiche Datensätze auch gleich aussehen */
+function bkStable(v){if(Array.isArray(v))return'['+v.map(bkStable).join(',')+']';
+  if(v&&typeof v==='object')return'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+bkStable(v[k])).join(',')+'}';
+  return JSON.stringify(v===undefined?null:v)}
+function bkSnapshot(){const out={};for(const c of BK_COLLS){out[c]={};for(const r of S[c]){const d={...r};delete d.id;out[c][r.id]=d}}return out}
+function bkFileIds(colls){const ids=new Map();for(const id in (colls.changes||{})){const x=colls.changes[id];
+  for(const f of (x.fotos||[]))if(f&&f.id)ids.set(f.id,f.name||'');if(x.signed&&x.signed.id)ids.set(x.signed.id,x.signed.name||'')}return ids}
+async function blobToB64(blob){const u=new Uint8Array(await blob.arrayBuffer());let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)}
+function b64ToBlob(b64,type){const s=atob(b64),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return new Blob([u],{type:type||'application/octet-stream'})}
+function bkReady(){return Object.values(S.ready).every(Boolean)}
+async function bkExportJson(){
+  if(!S.dl){toast('Download ist in dieser Ansicht nicht möglich');return}
+  if(!bkReady()){toast('Daten sind noch nicht vollständig geladen');return}
+  const colls=bkSnapshot(),files={};let miss=0;
+  for(const [id,name] of bkFileIds(colls)){try{const r=await fetch('/_blob/'+id);if(!r.ok)throw 0;const b=await r.blob();files[id]={name,type:b.type,b64:await blobToB64(b)}}catch(e){miss++}}
+  const doc={format:BK_FORMAT,version:1,exportedAt:new Date().toISOString(),counts:Object.fromEntries(BK_COLLS.map(c=>[c,Object.keys(colls[c]).length])),collections:colls,files};
+  try{await S.dl.save({filename:`Reduo Kostenplaner Sicherung ${bkStamp()}.json`,data:new Blob([JSON.stringify(doc,null,1)],{type:'application/json'})});
+    lsSet('kv.lastBackup',doc.exportedAt);toast(miss?`Sicherung gespeichert – ${miss} ${miss===1?'Datei':'Dateien'} nicht lesbar`:'Sicherung gespeichert');render()}
+  catch(e){if(e.code!=='declined')toast('Sicherung konnte nicht gespeichert werden')}}
+async function bkExportXlsx(){
+  if(!S.dl){toast('Download ist in dieser Ansicht nicht möglich');return}
+  if(!bkReady()){toast('Daten sind noch nicht vollständig geladen');return}
+  if(!window.XLSX){try{await loadScript('lib/xlsx.full.min.js')}catch(e){toast('Excel-Werkzeug konnte nicht geladen werden');return}}
+  const X=window.XLSX,pn=id=>{const p=S.projects.find(z=>z.id===id);return p?((p.nr?p.nr+' ':'')+p.name):id},tn=id=>(S.tags.find(t=>t.id===id)||{}).name||'';
+  const num=v=>v===''||v==null?'':+v||0,wb=X.utils.book_new();
+  const sheet=(name,head,rws)=>{const ws=X.utils.aoa_to_sheet([head,...rws]);ws['!cols']=head.map((h,i)=>({wch:Math.min(60,Math.max(h.length+2,...rws.slice(0,300).map(r=>String(r[i]??'').split('\n')[0].length+2)))}));X.utils.book_append_sheet(wb,ws,name)};
+  sheet('Projekte',['Projekt-Nr.','Name','Stand','Bauherr','Adresse','Genauigkeit','MWST %','Reserve %','Honorar %','Preise inkl. MWST','Beschrieb','Vorbehalte','ID'],
+    S.projects.map(p=>[p.nr||'',p.name||'',p.datum||'',p.bauherr||'',p.adresse||'',p.genauigkeit||'',num(p.mwst??8.1),num(p.reserve??10),num(p.honorar??0),p.inklMwst?'ja':'nein',p.beschrieb||'',p.vorbehalte||'',p.id]));
+  sheet('Positionen',['Projekt','BKP','BKP-Bezeichnung','Beschrieb','Notiz','Menge','Einheit','Preis','Betrag','Option','Markierung','Preisquelle','Ausschreibungstext','In Ausschreibung weglassen','ID'],
+    [...S.positions].sort((a,b)=>pn(a.pid).localeCompare(pn(b.pid))||(!!a.option-!!b.option)||posCmp(a,b)).map(x=>[pn(x.pid),x.bkp||'',bkpName(x.bkp),x.text||'',x.notiz||'',num(x.menge),x.einheit||'',num(x.ep),Math.round(posAmt(x)*100)/100,x.option?'ja':'',tn(x.tag),x.preisQuelle||'',x.lb||'',x.lbSkip?'ja':'',x.id]));
+  sheet('Offerten',['Projekt','BKP','Unternehmer','Betrag','Rabatt %','Skonto %','Netto','Datum','Vergeben','ID'],
+    S.offers.map(o=>[pn(o.pid),o.bkp||'',o.firma||'',num(o.brutto),num(o.rabatt),num(o.skonto),Math.round(offNet(o)*100)/100,o.datum||'',o.vergeben?'ja':'',o.id]));
+  sheet('Rechnungen',['Projekt','BKP','Unternehmer','Rechnung Nr.','Art','Datum','Betrag','ID'],S.invoices.map(i=>[pn(i.pid),i.bkp||'',i.firma||'',i.nr||'',i.art||'',i.datum||'',num(i.betrag),i.id]));
+  sheet('Nachträge',['Projekt','Nr.','Datum','BKP','Unternehmer','Art','Titel','Begründung','Betrag (wie Projekt inkl./exkl. MWST)','Status','Freigabe am','Freigabe durch','Fotos','Unterschrift abgelegt','ID'],
+    S.changes.map(x=>[pn(x.pid),num(x.nr),x.datum||'',x.bkp||'',x.firma||'',x.art||'',x.titel||'',x.grund||'',num(x.betrag),NT_ST[x.status||'offen']||x.status||'',x.freigabeDatum||'',x.freigabeVon||'',(x.fotos||[]).length,x.signed?'ja':'',x.id]));
+  sheet('Preise',['BKP','Beschrieb','Einheit','Preis','Herkunft','Firma','Datum','Projekt','Notiz','ID'],
+    [...S.prices].sort((a,b)=>String(a.bkp).localeCompare(String(b.bkp))||String(a.text).localeCompare(String(b.text))).map(r=>[r.bkp||'',r.text||'',r.einheit||'',num(r.preis),r.quelle||'',r.firma||'',r.datum||'',r.projekt||'',r.notiz||'',r.id]));
+  sheet('Markierungen',['Name','Farbe','ID'],S.tags.map(t=>[t.name||'',t.color||'',t.id]));
+  const buf=X.write(wb,{bookType:'xlsx',type:'array'});
+  try{await S.dl.save({filename:`Reduo Kostenplaner Daten ${bkStamp()}.xlsx`,data:new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})});toast('Excel gespeichert')}
+  catch(e){if(e.code!=='declined')toast('Excel konnte nicht gespeichert werden')}}
+/* Vergleich Sicherung gegen aktuellen Stand; gelöscht wird nie */
+function bkDiff(colls){const now=bkSnapshot(),d={};
+  for(const c of BK_COLLS){const b=colls[c]||{},n=now[c];const r={neu:[],anders:[],gleich:0,nurHier:0};
+    for(const id in b){if(!(id in n))r.neu.push(id);else if(bkStable(b[id])===bkStable(n[id]))r.gleich++;else r.anders.push(id)}
+    for(const id in n)if(!(id in b))r.nurHier++;d[c]=r}
+  return d}
+function bkLoadFile(){pickFiles('application/json,.json',false,async fs=>{
+  try{const doc=JSON.parse(await fs[0].text());
+    if(!doc||doc.format!==BK_FORMAT||!doc.collections||typeof doc.collections!=='object')throw 0;
+    for(const c of BK_COLLS){const v=doc.collections[c];if(v!=null&&(typeof v!=='object'||Array.isArray(v)))throw 0}
+    S.bk={name:fs[0].name,doc,busy:false};render()}
+  catch(e){toast('Das ist keine Sicherung des Kostenplaners')}})}
+async function bkRestore(){const b=S.bk;if(!b||b.busy)return;if(!bkReady()){toast('Daten sind noch nicht vollständig geladen');return}
+  b.busy=true;render();const colls=JSON.parse(JSON.stringify(b.doc.collections)),d=bkDiff(colls),files=b.doc.files||{};let ok=0,bad=0,fn=0;
+  /* Fotos und Dokumente, die es nicht mehr gibt, zuerst wieder ablegen */
+  const map=new Map();
+  for(const id of [...d.changes.neu,...d.changes.anders])for(const fid of bkFileIds({changes:{[id]:colls.changes[id]}}).keys()){
+    if(map.has(fid))continue;let there=false;try{there=(await fetch('/_blob/'+fid)).ok}catch(e){}
+    if(there){map.set(fid,fid);continue}
+    if(files[fid]&&S.assets){try{const r=await S.assets.upload(b64ToBlob(files[fid].b64,files[fid].type));map.set(fid,r.id);fn++}catch(e){}}}
+  const remap=x=>{if(x.fotos)x.fotos=x.fotos.map(f=>map.has(f.id)?{...f,id:map.get(f.id)}:f);if(x.signed&&map.has(x.signed.id))x.signed={...x.signed,id:map.get(x.signed.id)};return x};
+  for(const c of ['tags','projects','positions','offers','invoices','changes','prices'])for(const id of [...d[c].neu,...d[c].anders]){
+    const data=c==='changes'?remap(colls[c][id]):colls[c][id];
+    try{await S.db.collection(c).doc(id).set(data);ok++}catch(e){bad++}}
+  S.bk=null;toast(bad?`${ok} zurückgeschrieben, ${bad} fehlgeschlagen`:`${ok} ${ok===1?'Datensatz':'Datensätze'} zurückgeschrieben`+(fn?`, ${fn} ${fn===1?'Datei':'Dateien'} neu abgelegt`:''));render()}
+function bkView(){
+  const last=lsGet('kv.lastBackup');const n=c=>S[c].length;
+  const counts=`<div class="tw" style="max-width:460px"><table style="min-width:0"><thead><tr><th>Daten</th><th class="num">Anzahl</th></tr></thead><tbody>${BK_COLLS.map(c=>`<tr><td>${BK_NAMES[c]}</td><td class="num">${n(c)}</td></tr>`).join('')}</tbody></table></div>`;
+  let rest='';
+  if(S.bk){const d=bkDiff(S.bk.doc.collections),tot=BK_COLLS.reduce((a,c)=>a+d[c].neu.length+d[c].anders.length,0);
+    rest=`<div class="banner" style="margin-top:14px"><b>${esc(S.bk.name)}</b> · Stand ${esc(dch(String(S.bk.doc.exportedAt||'').slice(0,10)))} ${esc(String(S.bk.doc.exportedAt||'').slice(11,16))} UTC</div>
+    <div class="tw" style="max-width:760px"><table style="min-width:0"><thead><tr><th>Daten</th><th class="num">fehlt hier</th><th class="num">hier anders</th><th class="num">gleich</th><th class="num">nur hier (bleibt)</th></tr></thead><tbody>
+    ${BK_COLLS.map(c=>`<tr><td>${BK_NAMES[c]}</td><td class="num">${d[c].neu.length}</td><td class="num">${d[c].anders.length}</td><td class="num">${d[c].gleich}</td><td class="num">${d[c].nurHier}</td></tr>`).join('')}</tbody></table></div>
+    <p class="steps">«Fehlt hier» wird neu angelegt, «hier anders» wird mit dem Stand der Sicherung überschrieben. Was es nur hier gibt, bleibt unverändert – gelöscht wird nichts.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">${tot?`<button class="btn danger" data-a="bk-restore"${S.bk.busy?' disabled':''}>${S.bk.busy?'Wird zurückgeschrieben …':`${tot} ${tot===1?'Datensatz':'Datensätze'} zurückschreiben`}</button>`:'<span class="pill good">Alles gleich – nichts zu tun</span>'}<button class="btn" data-a="bk-cancel"${S.bk.busy?' disabled':''}>Schliessen</button></div>`}
+  return `<p class="lead">Sicherung aller Projekte, Positionen, Offerten, Rechnungen, Nachträge, Preise und Markierungen. Die JSON-Datei enthält alles inklusive Fotos und unterschriebener Dokumente und lässt sich wieder einspielen; die Excel-Datei ist zum Lesen und Weiterrechnen.</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn primary" data-a="bk-json">Sicherung herunterladen (JSON)</button><button class="btn" data-a="bk-xlsx">Alle Daten als Excel</button><span class="muted">${last?'Letzte Sicherung auf diesem Gerät: '+esc(dch(last.slice(0,10))):'Auf diesem Gerät wurde noch keine Sicherung erstellt.'}</span></div>
+  ${counts}
+  <h3 class="sub">Wiederherstellen</h3>
+  <p class="steps">Eine früher heruntergeladene Sicherung auswählen. Zuerst siehst du, was sich gegenüber heute unterscheidet; geschrieben wird erst nach deiner Bestätigung.</p>
+  ${S.bk?rest:'<button class="btn" data-a="bk-pick">Sicherung auswählen …</button>'}`}
+document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
+  if(a==='bk-json'){bkExportJson();return}
+  if(a==='bk-xlsx'){bkExportXlsx();return}
+  if(a==='bk-pick'){bkLoadFile();return}
+  if(a==='bk-cancel'){S.bk=null;render();return}
+  if(a==='bk-restore'){if(!b.classList.contains('armed')){b.classList.add('armed');b.dataset.t=b.textContent;b.textContent='Wirklich zurückschreiben?';setTimeout(()=>{if(b.isConnected){b.classList.remove('armed');b.textContent=b.dataset.t}},3500);return}
+    bkRestore();return}
+});
+
+/* ---------- Start ---------- */
+render();boot();
+</script>
+</body></html>
