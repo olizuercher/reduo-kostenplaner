@@ -22,6 +22,13 @@ Ablauf, Stand 08.12.2026 ohne Fehler durchgelaufen:
 16. Leistungsbeschriebe «alle Gewerke» als PDF-Vorschau (eine Seite pro Gewerk)
 17. Preisvorschlag erscheint beim Tippen des BKP
 18. Sicherung (JSON): Datei wird erzeugt, die Plattform fragt nach dem Speichern
+19. Wiederherstellen: eine echte Sicherung in die leere Testdatenbank einspielen (639 Datensätze)
+20. Totale der echten Projekte stimmen mit der Rechnung ohne Browser überein
+    (Gossauerstrasse 366'195.25, V2 266'118.85, V3 209'311.00, Flawil 76'275.10, Beispiel 36'646.75; Stand 08.12.2026)
+21. Neuzeichnen: getippter Text, Fokus und Cursor bleiben; aufgeklappter Excel-Import und Suche bleiben
+22. Formulare sind nach dem Speichern leer; nach dem Löschen eines Projekts ist das nächste gewählt
+23. KV-PDF Flawil und Leistungsbeschriebe V3 (25 Seiten) werden erzeugt; Register hell und dunkel angesehen
 
-Noch nicht abgedeckt: Excel-Export, Wiederherstellen aus einer Sicherung, fehlgeschlagenes Löschen,
-unterbrochenes Kopieren, Ansicht mit echten Projektdaten.
+Für 19 bis 23 braucht es eine Sicherung des Nutzers; sie gehört nicht ins Repository.
+
+Noch nicht abgedeckt: Excel-Export, fehlgeschlagenes Löschen, unterbrochenes Kopieren, Ziehen mit der Maus.

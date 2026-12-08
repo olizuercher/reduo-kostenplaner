@@ -8,6 +8,7 @@ js/04-zustand.js
 js/05-berechnung.js
 js/06-gewerke.js
 js/07-datenbank.js
+js/07a-zeichnen.js
 js/08-ansichten.js
 js/09-ereignisse.js
 js/10-eingabepruefung.js

@@ -228,3 +228,16 @@ select.gwPick+input{margin-top:4px}
 tr.deckt td{background:var(--surface-2);padding-top:4px}
 .dk{display:flex;gap:8px;align-items:baseline;font-size:13px;padding:2px 0;cursor:pointer}.dk input{accent-color:var(--accent);width:auto}.dk .mono{color:var(--muted)}
 .armnote{display:block;color:var(--bad);font-size:13px;margin:4px 0}
+/* Einheitliches Erscheinungsbild aller Register: kompakter Projektkopf, Register bleiben beim Scrollen oben,
+   alle Formulare in voller Breite mit denselben Feldbeschriftungen wie die Erfassungszeilen */
+.phead{padding-block:16px 12px}
+.phead>div:first-child{flex:1 1 420px;min-width:0}
+.phead h1{font-size:clamp(20px,2.4vw,25px)}
+.banner{margin-top:12px;padding:8px 12px}
+.tabs{margin-top:16px;overflow-y:hidden;scrollbar-width:none;position:sticky;top:0;z-index:5;background:var(--bg)}
+.tabs::-webkit-scrollbar{display:none}
+.form{max-width:none}
+@media (min-width:900px){.form{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.form label,.form .lrow{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:400}
+.form label input,.form label textarea,.form label select{text-transform:none;letter-spacing:0}
+.lead,.steps,.kknote,.sumbox .note{max-width:90ch}

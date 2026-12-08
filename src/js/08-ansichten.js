@@ -4,19 +4,21 @@ function renderInner(){
   if(typeof pick!=='undefined')pick.hidden=true;
   const app=$('#app');
   const sel=$('#projSelect');
-  sel.innerHTML=S.projects.length?S.projects.map(p=>`<option value="${esc(p.id)}"${p.id===S.cur?' selected':''}>${esc((p.nr?p.nr+' · ':'')+p.name)}</option>`).join(''):'<option>Noch kein Projekt</option>';
+  paint(sel,S.projects.length?S.projects.map(p=>`<option value="${esc(p.id)}"${p.id===S.cur?' selected':''}>${esc((p.nr?p.nr+' · ':'')+p.name)}</option>`).join(''):'<option>Noch kein Projekt</option>');
+  if(S.projects.length&&document.activeElement!==sel&&sel.value!==S.cur&&cur())sel.value=S.cur;
   sel.disabled=!S.projects.length;
-  if(S.err){app.innerHTML=`<div class="banner err">${esc(S.err)}</div>`;return}
-  if(S.newMode){app.innerHTML=newProjectView();return}
+  if(S.err){paint(app,`<div class="banner err">${esc(S.err)}</div>`);return}
+  if(S.newMode){paint(app,newProjectView());return}
+  if(!cur()&&S.projects.length){S.cur=S.projects[0].id;paint(sel,sel.innerHTML);sel.value=S.cur}
   const p=cur();
   if(!p){
     const loading=!S.ready.projects;
-    app.innerHTML=`<div class="empty"><h2>${loading?'Projekte werden geladen':'Noch keine Projekte'}</h2>
+    paint(app,`<div class="empty"><h2>${loading?'Projekte werden geladen':'Noch keine Projekte'}</h2>
       <p>${loading?(S.stale?'Die Daten sind noch nicht erreichbar. Prüfe die Verbindung.':'Einen Moment.'):'Lege ein Projekt an oder beschreibe Claude im Chat, was gebaut wird – Claude füllt den KV hier ein.'}</p>
-      ${loading?'':'<p><button class="btn primary" data-a="new">Erstes Projekt anlegen</button></p>'}</div>`;return}
+      ${loading?'':'<p><button class="btn primary" data-a="new">Erstes Projekt anlegen</button></p>'}</div>`);return}
   const k=calc(p);
   const devPct=k.kvT?((k.progT-k.kvT)/k.kvT*100):0;
-  app.innerHTML=`
+  paint(app,`
   ${S.stale?'<div class="banner">Verbindung langsam – angezeigte Zahlen sind eventuell nicht aktuell.</div>':''}
   ${p.unvollstaendig?'<div class="banner err">Positionen werden kopiert … Bleibt diese Meldung stehen, wurde das Kopieren unterbrochen und das Projekt ist unvollständig: unter «Projektdaten» löschen und nochmals kopieren.</div>':''}
   ${bkHint()}
@@ -35,7 +37,7 @@ function renderInner(){
   <nav class="tabs" role="tablist">
     ${[['kv','Kostenvoranschlag',k.pos.length],['as','Ausschreibung',''],['of','Offertvergleich',k.offs.length],['na','Nachträge',k.nts.length||''],['kk','Kostenkontrolle',k.invs.length],['pr','Preisbibliothek',S.prices.length],['pd','Projektdaten',''],['bk','Sicherung','']].map(([id,l,c])=>`<button class="tab" role="tab" aria-selected="${S.tab===id}" data-tab="${id}">${l}${c!==''?`<span class="c">${c}</span>`:''}</button>`).join('')}
   </nav>
-  <section class="panel">${S.tab==='kv'?kvView(p,k):S.tab==='of'?ofView(p,k):S.tab==='kk'?kkView(p,k):S.tab==='pr'?prView():S.tab==='as'?asView(p,k):S.tab==='na'?ntView(p,k):S.tab==='bk'?bkView():pdView(p)}</section>`;
+  <section class="panel">${S.tab==='kv'?kvView(p,k):S.tab==='of'?ofView(p,k):S.tab==='kk'?kkView(p,k):S.tab==='pr'?prView():S.tab==='as'?asView(p,k):S.tab==='na'?ntView(p,k):S.tab==='bk'?bkView():pdView(p)}</section>`);
   if(S.tab==='pr')renderPrTable();
   if(lastFocus){const el=document.getElementById(lastFocus);if(el)el.focus();lastFocus=null}
 }
@@ -179,20 +181,20 @@ function prView(){
   </form>
   <details class="imp"><summary>Mehrere Preise aus Excel einfügen</summary>
     <p>In Excel die Spalten <b>BKP · Beschrieb · Einheit · Preis</b> (optional <b>Firma · Datum</b>) markieren, kopieren und hier einfügen. Eine Kopfzeile wird übersprungen.</p>
-    <textarea id="prImp" placeholder="282&#9;Wandplatten raumhoch&#9;m2&#9;135&#9;Plattenleger AG&#9;12.10.2026"></textarea>
+    <textarea id="prImp" placeholder="282&#9;Wandplatten raumhoch&#9;m2&#9;135&#9;Plattenleger AG&#9;12.10.2026">${esc(S.impText||'')}</textarea>
     <button class="btn" type="button" data-a="pr-import">Importieren</button></details>
   <div class="prbar"><input id="prQ" type="search" placeholder="Suchen: Beschrieb, BKP, Firma …" value="${esc(S.prQ)}" aria-label="Preise suchen"><span id="prCount" class="mono" style="color:var(--muted)"></span></div>
-  <div id="prTable"></div>`}
+  <div id="prTable" data-keep></div>`}
 function renderPrTable(){
   const el=$('#prTable');if(!el)return;
   const list=S.prQ.trim()?matchPrices(S.prQ,''):[...S.prices].sort((a,b)=>String(a.bkp).localeCompare(String(b.bkp))||norm(a.text).localeCompare(norm(b.text))||String(b.datum||'').localeCompare(String(a.datum||'')));
   $('#prCount').textContent=`${list.length} von ${S.prices.length}`;
-  if(!S.prices.length){el.innerHTML=`<div class="empty"><h2>Noch keine Preise</h2><p>Erfasse oben deinen ersten Preis, füge eine Excel-Liste ein oder schick Claude im Chat Offerten und Rechnungen als PDF.</p></div>`;return}
-  if(!list.length){el.innerHTML=`<p style="color:var(--muted);margin-top:14px">Kein Preis passt zu «${esc(S.prQ)}».</p>`;return}
-  el.innerHTML=`<div class="tw"><table><thead><tr><th>BKP</th><th>Beschrieb</th><th>Einh.</th><th class="num">Preis exkl. MWST</th><th>Herkunft</th><th></th></tr></thead><tbody>${list.map(r=>`<tr class="pos">
+  if(!S.prices.length){paint(el,`<div class="empty"><h2>Noch keine Preise</h2><p>Erfasse oben deinen ersten Preis, füge eine Excel-Liste ein oder schick Claude im Chat Offerten und Rechnungen als PDF.</p></div>`);return}
+  if(!list.length){paint(el,`<p style="color:var(--muted);margin-top:14px">Kein Preis passt zu «${esc(S.prQ)}».</p>`);return}
+  paint(el,`<div class="tw"><table><thead><tr><th>BKP</th><th>Beschrieb</th><th>Einh.</th><th class="num">Preis exkl. MWST</th><th>Herkunft</th><th></th></tr></thead><tbody>${list.map(r=>`<tr class="pos">
     <td class="code">${esc(r.bkp)}</td><td>${rich(r.text)}${r.notiz?`<span class="note">${rich(r.notiz)}</span>`:''}</td><td>${esc(r.einheit||'')}</td><td class="num"><b>${chf(r.preis)}</b></td>
     <td>${srcPill(r)}<span class="note">${[r.firma,dch(r.datum),r.projekt].filter(Boolean).map(esc).join(' · ')}</span></td>
-    <td class="act"><button class="btn ghost" data-a="pr-edit" data-id="${esc(r.id)}">Bearbeiten</button><button class="btn ghost danger" data-a="del" data-c="prices" data-id="${esc(r.id)}">Löschen</button></td></tr>`).join('')}</tbody></table></div>`}
+    <td class="act"><button class="btn ghost" data-a="pr-edit" data-id="${esc(r.id)}">Bearbeiten</button><button class="btn ghost danger" data-a="del" data-c="prices" data-id="${esc(r.id)}">Löschen</button></td></tr>`).join('')}</tbody></table></div>`)}
 async function importPrices(){
   const raw=$('#prImp').value.trim();if(!raw){toast('Erst Zeilen aus Excel einfügen');return}
   const out=[],bad=[];
@@ -207,7 +209,7 @@ async function importPrices(){
   if(!out.length){toast(bad.length?`Keine Zeile importiert – ${bad.length} mit nicht eindeutiger Zahl oder ungültigem BKP`:'Keine gültigen Zeilen gefunden – 4 Spalten nötig');return}
   let n=0;for(const d of out){if(await save('prices',uid(),d))n++}
   /* Abgewiesene Zeilen bleiben zum Korrigieren stehen */
-  $('#prImp').value=bad.join('\n');toast(bad.length?`${n} Preise importiert – ${bad.length} ${bad.length===1?'Zeile':'Zeilen'} nicht übernommen (Zahl nicht eindeutig oder BKP ungültig), bitte korrigieren`:`${n} Preise importiert`)}
+  S.impText=bad.join('\n');$('#prImp').value=S.impText;toast(bad.length?`${n} Preise importiert – ${bad.length} ${bad.length===1?'Zeile':'Zeilen'} nicht übernommen (Zahl nicht eindeutig oder BKP ungültig), bitte korrigieren`:`${n} Preise importiert`)}
 
 /* --- Projektdaten --- */
 function projFields(p){return`
@@ -220,9 +222,9 @@ function projFields(p){return`
   <label>MWST %<input id="pdMwst" inputmode="decimal" value="${esc(p.mwst??8.1)}"></label>
   <label>Unvorhergesehenes %<input id="pdRes" inputmode="decimal" value="${esc(p.reserve??10)}"></label>
   <label>Honorar / Bauleitung %<input id="pdHon" inputmode="decimal" value="${esc(p.honorar??0)}"></label>
-  <label>Bauleitung (Name, erscheint in den PDFs)<input id="pdBl" value="${esc(blOf(p).name)}"></label>
+  <label>Bauleitung (für die PDFs)<input id="pdBl" value="${esc(blOf(p).name)}"></label>
   <label>Bauleitung Telefon<input id="pdBlTel" value="${esc(blOf(p).tel)}"></label>
-  <label class="wide">Bauleitung E-Mail<input id="pdBlMail" type="email" value="${esc(blOf(p).mail)}"></label>
+  <label>Bauleitung E-Mail<input id="pdBlMail" type="email" value="${esc(blOf(p).mail)}"></label>
   <label class="wide"><span class="lrow">Projektbeschrieb / Grundlagen (erscheint im PDF)${fmtBtns('pdBesch')}</span><textarea id="pdBesch">${esc(p.beschrieb||'')}</textarea></label>
   <label class="wide"><span class="lrow">Vorbehalte (erscheint im PDF)${fmtBtns('pdVorb')}</span><textarea id="pdVorb">${esc(p.vorbehalte??'Preise exkl. Bewilligungsgebühren, sofern nicht aufgeführt. Grundlage: Begehung und Angaben Bauherrschaft. Mehr- und Minderkosten aus Unvorhergesehenem bleiben vorbehalten.')}</textarea></label>`}
 function readProjFields(){return{name:$('#pdName').value.trim(),nr:$('#pdNr').value.trim(),datum:$('#pdDatum').value,bauherr:$('#pdBauherr').value.trim(),adresse:$('#pdAdresse').value.trim(),

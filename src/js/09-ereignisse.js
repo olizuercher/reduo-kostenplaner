@@ -9,16 +9,16 @@ document.addEventListener('submit',async ev=>{
       preisQuelle:S.srcPick&&S.srcPick.text===$('#kvText').value.trim()?S.srcPick.src:(old?.preisQuelle||'')};
     if(S.srcPick&&S.srcPick.text===d.text)d.preisBasis=S.srcPick.ep;
     S.srcPick=null;delete d.id;
-    if(await save('positions',id,d)){S.edit.kv=null;lastFocus='kvBkp';toast(old?'Position gespeichert':'Position hinzugefügt')}}
+    if(await save('positions',id,d)){S.edit.kv=null;lastFocus='kvBkp';toast(old?'Position gespeichert':'Position hinzugefügt');render()}}
   if(f.id==='fOf'){const id=S.edit.of||uid();const old=S.offers.find(x=>x.id===id);
     const d={pid:S.cur,bkp:gwRead('of'),firma:$('#ofFirma').value.trim(),brutto:pnum($('#ofBrutto').value),rabatt:pnum($('#ofRab').value),skonto:pnum($('#ofSko').value),datum:$('#ofDat').value,vergeben:old?.vergeben||false,notiz:old?.notiz||''};
-    if(!d.bkp)return;if(await save('offers',id,d)){const ap=d.vergeben&&S.prices.find(r=>r.id==='auto-of-'+id);if(ap){const n={...ap,bkp:d.bkp,preis:autoPrice(d).preis,firma:d.firma,datum:d.datum||ap.datum};delete n.id;await save('prices','auto-of-'+id,n)}S.edit.of=null;lastFocus='ofGw';toast(old?'Offerte gespeichert':'Offerte erfasst')}}
+    if(!d.bkp)return;if(await save('offers',id,d)){const ap=d.vergeben&&S.prices.find(r=>r.id==='auto-of-'+id);if(ap){const n={...ap,bkp:d.bkp,preis:autoPrice(d).preis,firma:d.firma,datum:d.datum||ap.datum};delete n.id;await save('prices','auto-of-'+id,n)}S.edit.of=null;lastFocus='ofGw';toast(old?'Offerte gespeichert':'Offerte erfasst');render()}}
   if(f.id==='fIv'){const id=S.edit.iv||uid();const old=S.invoices.find(x=>x.id===id);
     const d={pid:S.cur,bkp:gwRead('iv'),firma:$('#ivFirma').value.trim(),nr:$('#ivNr').value.trim(),art:$('#ivArt').value,datum:$('#ivDat').value,betrag:pnum($('#ivBetrag').value)};
-    if(!d.bkp)return;if(await save('invoices',id,d)){S.edit.iv=null;lastFocus='ivGw';toast(old?'Rechnung gespeichert':'Rechnung erfasst')}}
+    if(!d.bkp)return;if(await save('invoices',id,d)){S.edit.iv=null;lastFocus='ivGw';toast(old?'Rechnung gespeichert':'Rechnung erfasst');render()}}
   if(f.id==='fPr'){const id=S.edit.pr||uid();const old=S.prices.find(x=>x.id===id);
     const d={bkp:$('#prBkp').value.trim(),text:$('#prText').value.trim(),einheit:$('#prEh').value.trim()||'psch',preis:pnum($('#prPreis').value),quelle:old?.quelle||'Manuell',firma:$('#prFirma').value.trim(),datum:$('#prDat').value,projekt:old?.projekt||'',notiz:$('#prNote').value.trim()};
-    if(await save('prices',id,d)){S.edit.pr=null;lastFocus='prBkp';toast(old?'Preis gespeichert':'Preis erfasst')}}
+    if(await save('prices',id,d)){S.edit.pr=null;lastFocus='prBkp';toast(old?'Preis gespeichert':'Preis erfasst');render()}}
   if(f.id==='fPd'){const p=cur();const d={...p,...readProjFields()};delete d.id;if(!d.name)return;
     if(await save('projects',p.id,d))toast('Projektdaten gespeichert')}
   if(f.id==='fNew'){const d=readProjFields();if(!d.name)return;const id=uid();d.createdAt=new Date().toISOString();
@@ -61,7 +61,9 @@ document.addEventListener('change',async ev=>{
 });
 document.addEventListener('click',async ev=>{
   const b=ev.target.closest('[data-tab],[data-a]');if(!b)return;
-  if(b.dataset.tab){S.tab=b.dataset.tab;lsSet('kv.tab',S.tab);render();return}
+  if(b.dataset.tab){S.tab=b.dataset.tab;lsSet('kv.tab',S.tab);render();
+    const tb=document.querySelector('.tabs'),pn=document.querySelector('.panel');
+    if(tb&&pn&&pn.getBoundingClientRect().top<tb.getBoundingClientRect().bottom)window.scrollTo({top:scrollY+pn.getBoundingClientRect().top-tb.offsetHeight});return}
   const a=b.dataset.a,id=b.dataset.id;
   if(a==='new'||ev.target.id==='newProj'){S.newMode=true;render();return}
   if(a==='new-cancel'){S.newMode=false;render();return}
@@ -92,7 +94,7 @@ document.addEventListener('click',async ev=>{
       if(c==='tags'){let n=0;for(const x of S.positions.filter(z=>z.tag===id)){const d={...x,tag:''};delete d.id;if(await save('positions',x.id,d))n++}toast(n?`Markierung gelöscht und bei ${n} ${n===1?'Position':'Positionen'} entfernt`:'Gelöscht');return}
       toast('Gelöscht');return}
     const pid=S.cur;const goneP=S.changes.filter(z=>z.pid===pid).flatMap(ntFileIds);for(const c of['positions','offers','invoices','changes'])for(const r of S[c].filter(x=>x.pid===pid))if(!(await del(c,r.id))){toast('Projekt nicht vollständig gelöscht – bitte nochmals versuchen');return}
-    if(!(await del('projects',pid)))return;if(goneP.length)dropAssets(goneP,{except:z=>z.pid===pid});S.cur=null;lsSet('kv.cur','');S.tab='kv';toast('Projekt gelöscht');render();return}
+    if(!(await del('projects',pid)))return;if(goneP.length)dropAssets(goneP,{except:z=>z.pid===pid});S.cur=(S.projects.find(z=>z.id!==pid)||{}).id||null;lsSet('kv.cur',S.cur||'');S.tab='kv';toast('Projekt gelöscht');render();return}
   if(a==='mv-up'||a==='mv-down'){b.disabled=true;await movePos(id,a==='mv-up'?-1:1);return}
   if(a==='tag-new'){S.tagNew=true;lastFocus='tagName';render();return}
   if(a==='tag-cancel'){S.tagNew=false;render();return}
@@ -110,6 +112,7 @@ document.addEventListener('input',ev=>{
   const t=ev.target;
   if(t.id==='kvText'||t.id==='kvBkp')showSugg();
   if(t.id==='prQ'){S.prQ=t.value;renderPrTable()}
+  if(t.id==='prImp')S.impText=t.value;
 });
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape'){const b=$('#sugg');if(b)b.hidden=true}});
 

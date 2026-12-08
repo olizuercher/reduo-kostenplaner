@@ -41,9 +41,10 @@ function render(){
   const ae=document.activeElement;
   const fs=ae&&ae.id&&ae!==document.body?{id:ae.id,s:ae.selectionStart,e:ae.selectionEnd,pk:typeof pick!=='undefined'&&!pick.hidden}:null;
   renderInner();roNote();applyDrafts();gwSync();
-  if(fs&&(document.activeElement===document.body||!document.activeElement)){
-    const el=document.getElementById(fs.id);
-    if(el){noPick=!fs.pk;el.focus({preventScroll:true});noPick=false;try{if(fs.s!=null)el.setSelectionRange(fs.s,fs.e)}catch(err){}}}
+  if(fs){const el=document.getElementById(fs.id);
+    if(el&&(document.activeElement===document.body||!document.activeElement)){noPick=!fs.pk;el.focus({preventScroll:true});noPick=false}
+    else if(el&&document.activeElement===el&&fs.pk&&el.classList.contains('bkpIn'))openPick(el);
+    if(el&&document.activeElement===el){try{if(fs.s!=null&&(el.selectionStart!==fs.s||el.selectionEnd!==fs.e))el.setSelectionRange(fs.s,fs.e)}catch(err){}}}
 }
 
 /* Hinweis für Personen mit Leserecht: Schreiben lehnt die Plattform ab, das soll niemanden überraschen */
