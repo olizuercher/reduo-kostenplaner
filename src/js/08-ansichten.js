@@ -18,6 +18,8 @@ function renderInner(){
   const devPct=k.kvT?((k.progT-k.kvT)/k.kvT*100):0;
   app.innerHTML=`
   ${S.stale?'<div class="banner">Verbindung langsam – angezeigte Zahlen sind eventuell nicht aktuell.</div>':''}
+  ${p.unvollstaendig?'<div class="banner err">Positionen werden kopiert … Bleibt diese Meldung stehen, wurde das Kopieren unterbrochen und das Projekt ist unvollständig: unter «Projektdaten» löschen und nochmals kopieren.</div>':''}
+  ${bkHint()}
   ${p.beispiel?'<div class="banner">Beispielprojekt mit erfundenen Zahlen. Unter «Projektdaten» kannst du es löschen.</div>':''}
   <section class="phead">
     <div><h1>${esc(p.name)}</h1>
@@ -223,7 +225,7 @@ function readProjFields(){return{name:$('#pdName').value.trim(),nr:$('#pdNr').va
   genauigkeit:$('#pdGen').value,mwst:pnum($('#pdMwst').value),reserve:pnum($('#pdRes').value),honorar:pnum($('#pdHon').value),beschrieb:$('#pdBesch').value,vorbehalte:$('#pdVorb').value}}
 function pdView(p){return`<form class="form" id="fPd">${projFields(p)}<div class="wide"><button class="btn primary" type="submit">Projektdaten speichern</button></div></form>
   <div class="danger-zone" style="border-top:0;margin-top:20px;padding-top:0"><span>Kopie dieses KV als Variante anlegen (alle Positionen, ohne Offerten und Rechnungen).</span><button class="btn" data-a="dup-proj">Als Variante kopieren</button></div>
-  <div class="danger-zone"><span>Projekt mit allen Positionen, Offerten und Rechnungen löschen.</span><button class="btn danger" data-a="del-proj">Projekt löschen</button></div>`}
+  <div class="danger-zone"><span>Projekt mit allen Positionen, Offerten, Rechnungen und Nachträgen löschen. Das lässt sich nur aus einer Sicherung rückgängig machen${lsGet('kv.lastBackup')?' (letzte auf diesem Gerät: '+esc(dch(lsGet('kv.lastBackup').slice(0,10)))+')':' – auf diesem Gerät gibt es noch keine'}.</span><button class="btn danger" data-a="del-proj">Projekt löschen</button></div>`}
 function newProjectView(){return`<section class="phead"><div><h1>Neues Projekt</h1><div class="meta">Die Angaben lassen sich später unter «Projektdaten» ändern.</div></div></section>
   <form class="form" id="fNew">${projFields({})}
   ${S.projects.length?`<label class="wide">Positionen übernehmen aus (optional)<select id="newTpl"><option value="">– leer beginnen –</option>${S.projects.map(q=>`<option value="${esc(q.id)}">${esc((q.nr?q.nr+' · ':'')+q.name)} (${S.positions.filter(z=>z.pid===q.id).length} Positionen)</option>`).join('')}</select></label>

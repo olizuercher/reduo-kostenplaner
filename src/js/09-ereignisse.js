@@ -23,12 +23,18 @@ document.addEventListener('submit',async ev=>{
     if(await save('projects',p.id,d))toast('Projektdaten gespeichert')}
   if(f.id==='fNew'){const d=readProjFields();if(!d.name)return;const id=uid();d.createdAt=new Date().toISOString();
     const tpl=S.projects.find(z=>z.id===($('#newTpl')||{}).value),mitPreis=!$('#newTplPreis')||$('#newTplPreis').checked;
-    if(tpl)for(const k of ['gwMap','gwNames','asGrund','asBaust','inklMwst'])if(tpl[k]!=null)d[k]=tpl[k];
-    if(await save('projects',id,d)){
-      if(tpl){const list=S.positions.filter(z=>z.pid===tpl.id);toast(`${list.length} Positionen werden übernommen …`);
-        for(const x of list){const c={...x,pid:id,createdAt:x.createdAt||new Date().toISOString()};delete c.id;if(!mitPreis){c.menge=1;c.ep=0;c.preisQuelle=''}await save('positions',uid(),c)}}
-      S.newMode=false;S.cur=id;S.tab='kv';lsSet('kv.cur',id);lsSet('kv.tab','kv');render();toast('Projekt angelegt')}}
+    if(tpl){for(const k of ['gwMap','gwNames','asGrund','asBaust','inklMwst'])if(tpl[k]!=null)d[k]=tpl[k];d.unvollstaendig=true}
+    if(await save('projects',id,d)){let ok=true;
+      if(tpl){toast(`${S.positions.filter(z=>z.pid===tpl.id).length} Positionen werden übernommen …`);ok=await copyPositions(tpl.id,id,mitPreis)}
+      S.newMode=false;S.cur=id;S.tab='kv';lsSet('kv.cur',id);lsSet('kv.tab','kv');render();toast(ok?'Projekt angelegt':'Projekt ist unvollständig – bitte löschen und nochmals anlegen')}}
 });
+/* Kopiert alle Positionen eines Projekts. Das Zielprojekt trägt «unvollstaendig», bis jede Position gespeichert ist. */
+async function copyPositions(from,to,mitPreis){let ok=true;
+  for(const x of S.positions.filter(z=>z.pid===from)){const c={...x,pid:to,createdAt:x.createdAt||new Date().toISOString()};delete c.id;
+    if(!mitPreis){c.menge=1;c.ep=0;c.preisQuelle='';delete c.preisBasis}
+    if(!(await save('positions',uid(),c))){ok=false;break}}
+  if(ok){try{await S.db.collection('projects').doc(to).update({unvollstaendig:false})}catch(e){ok=false}}
+  return ok}
 document.addEventListener('change',async ev=>{
   const t=ev.target;
   if(t.id==='projSelect'){ntFormReset();S.cur=t.value;S.edit={kv:null,of:null,iv:null,pr:null,nt:null,lb:null};lsSet('kv.cur',S.cur);render()}
@@ -43,7 +49,12 @@ document.addEventListener('change',async ev=>{
     if(t.checked)set.add(t.dataset.pos);else set.delete(t.dataset.pos);
     const d={...o};delete d.id;if(ids.every(i=>set.has(i)))delete d.deckt;else d.deckt=ids.filter(i=>set.has(i));
     if(await save('offers',o.id,d))toast('Vergabe angepasst – Prognose neu gerechnet');return}
-  if(t.id==='inklCk'){const p=cur();if(!p)return;const d={...p,inklMwst:t.checked};delete d.id;if(await save('projects',p.id,d))toast(t.checked?'Alle Beträge des Projekts gelten als inkl. MWST':'Alle Beträge des Projekts gelten als exkl. MWST');return}
+  if(t.id==='inklCk'){const p=cur();if(!p)return;
+    const hat=['positions','offers','invoices','changes'].some(c=>rows(c).length);
+    if(hat&&!(S.inklArm&&Date.now()-S.inklArm<6000)){S.inklArm=Date.now();t.checked=!t.checked;const l=t.closest('label');
+      if(l&&!document.querySelector('.armnote'))l.insertAdjacentHTML('afterend',' <b class="armnote">Zum Bestätigen nochmals anklicken: Alle erfassten Beträge gelten dann als '+(t.checked?'exkl.':'inkl.')+' MWST. Sie werden nicht umgerechnet.</b>');
+      setTimeout(()=>{const n=document.querySelector('.armnote');if(n)n.remove()},6000);return}
+    S.inklArm=0;const d={...p,inklMwst:t.checked};delete d.id;if(await save('projects',p.id,d))toast(t.checked?'Alle Beträge des Projekts gelten als inkl. MWST':'Alle Beträge des Projekts gelten als exkl. MWST');return}
   if(t.id==='pvTags'){const p=cur();if(!p)return;const d={...p,pdfTags:t.checked};delete d.id;if(await save('projects',p.id,d)){p.pdfTags=t.checked;makePdf(PV.kind,true)}return}
   if(t.id==='pdfTagsCk'){const p=cur();const d={...p,pdfTags:t.checked};delete d.id;await save('projects',p.id,d);return}
   if(t.classList.contains('pct')){const p=cur();const d={...p,[t.dataset.f]:pnum(t.value)};delete d.id;await save('projects',p.id,d)}
@@ -85,10 +96,10 @@ document.addEventListener('click',async ev=>{
   if(a==='mv-up'||a==='mv-down'){b.disabled=true;await movePos(id,a==='mv-up'?-1:1);return}
   if(a==='tag-new'){S.tagNew=true;lastFocus='tagName';render();return}
   if(a==='tag-cancel'){S.tagNew=false;render();return}
-  if(a==='dup-proj'){const p=cur();if(!p)return;b.disabled=true;const nid=uid();const d={...p,name:p.name+' – Variante',nr:p.nr?p.nr+'-V':'',createdAt:new Date().toISOString()};delete d.id;delete d.beispiel;
+  if(a==='dup-proj'){const p=cur();if(!p)return;b.disabled=true;const nid=uid();const d={...p,name:p.name+' – Variante',nr:p.nr?p.nr+'-V':'',createdAt:new Date().toISOString(),unvollstaendig:true};delete d.id;delete d.beispiel;
     if(!(await save('projects',nid,d))){b.disabled=false;return}
-    for(const x of S.positions.filter(z=>z.pid===p.id)){const c={...x,pid:nid};delete c.id;await save('positions',uid(),c)}
-    S.cur=nid;lsSet('kv.cur',nid);S.tab='kv';lsSet('kv.tab','kv');toast('Variante angelegt – Original unverändert');render();return}
+    const ok=await copyPositions(p.id,nid,true);
+    S.cur=nid;lsSet('kv.cur',nid);S.tab='kv';lsSet('kv.tab','kv');toast(ok?'Variante angelegt – Original unverändert':'Variante ist unvollständig – bitte löschen und nochmals kopieren');render();return}
   if(a==='pdf-kv'||a==='pdf-kk'){makePdf(a==='pdf-kv'?'kv':'kk');return}
   if(a==='prev-kv'||a==='prev-kk'){makePdf(a==='prev-kv'?'kv':'kk',true);return}
   if(a==='prev-close'){closePreview();return}

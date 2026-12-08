@@ -70,6 +70,12 @@ async function bkRestore(){const b=S.bk;if(!b||b.busy)return;if(!bkReady()){toas
     const data=c==='changes'?remap(colls[c][id]):colls[c][id];
     try{await S.db.collection(c).doc(id).set(data);ok++}catch(e){bad++}}
   S.bk=null;toast(bad?`${ok} zurückgeschrieben, ${bad} fehlgeschlagen`:`${ok} ${ok===1?'Datensatz':'Datensätze'} zurückgeschrieben`+(fn?`, ${fn} ${fn===1?'Datei':'Dateien'} neu abgelegt`:''));render()}
+/* Erinnerung: nach 7 Tagen ohne Sicherung auf diesem Gerät, höchstens einmal pro Tag wegklickbar */
+const BK_TAGE=7;
+function bkHint(){if(S.ro||!S.dl||!S.positions.length||S.tab==='bk'||lsGet('kv.bkSnooze')===today())return'';
+  const last=lsGet('kv.lastBackup'),tage=last?Math.floor((Date.now()-Date.parse(last))/864e5):null;
+  if(tage!=null&&!(tage>=BK_TAGE))return'';
+  return `<div class="banner">${tage==null?'Auf diesem Gerät wurde noch keine Sicherung erstellt.':`Die letzte Sicherung auf diesem Gerät ist ${tage} Tage alt.`} <button class="btn" data-a="bk-json" style="margin-left:6px;padding:3px 9px">Jetzt sichern</button> <button class="btn ghost" data-a="bk-snooze">Heute nicht mehr erinnern</button></div>`}
 function bkView(){
   const last=lsGet('kv.lastBackup');const n=c=>S[c].length;
   const counts=`<div class="tw" style="max-width:460px"><table style="min-width:0"><thead><tr><th>Daten</th><th class="num">Anzahl</th></tr></thead><tbody>${BK_COLLS.map(c=>`<tr><td>${BK_NAMES[c]}</td><td class="num">${n(c)}</td></tr>`).join('')}</tbody></table></div>`;
@@ -90,6 +96,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.clos
   if(a==='bk-json'){bkExportJson();return}
   if(a==='bk-xlsx'){bkExportXlsx();return}
   if(a==='bk-pick'){bkLoadFile();return}
+  if(a==='bk-snooze'){lsSet('kv.bkSnooze',today());render();return}
   if(a==='bk-cancel'){S.bk=null;render();return}
   if(a==='bk-restore'){if(!b.classList.contains('armed')){b.classList.add('armed');b.dataset.t=b.textContent;b.textContent='Wirklich zurückschreiben?';setTimeout(()=>{if(b.isConnected){b.classList.remove('armed');b.textContent=b.dataset.t}},3500);return}
     bkRestore();return}
