@@ -10,7 +10,9 @@ function bkStable(v){if(Array.isArray(v))return'['+v.map(bkStable).join(',')+']'
   return JSON.stringify(v===undefined?null:v)}
 function bkSnapshot(){const out={};for(const c of BK_COLLS){out[c]={};for(const r of S[c]){const d={...r};delete d.id;out[c][r.id]=d}}return out}
 function bkFileIds(colls){const ids=new Map();for(const id in (colls.changes||{})){const x=colls.changes[id];
-  for(const f of (x.fotos||[]))if(f&&f.id)ids.set(f.id,f.name||'');if(x.signed&&x.signed.id)ids.set(x.signed.id,x.signed.name||'')}return ids}
+  for(const f of (x.fotos||[]))if(f&&f.id)ids.set(f.id,f.name||'');if(x.signed&&x.signed.id)ids.set(x.signed.id,x.signed.name||'')}
+  for(const c of ['offers','invoices'])for(const id in (colls[c]||{})){const g=colls[c][id].beleg;if(g&&g.id)ids.set(g.id,g.name||'')}
+  return ids}
 async function blobToB64(blob){const u=new Uint8Array(await blob.arrayBuffer());let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)}
 function b64ToBlob(b64,type){const s=atob(b64),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return new Blob([u],{type:type||'application/octet-stream'})}
 function bkReady(){return Object.values(S.ready).every(Boolean)}
@@ -61,13 +63,13 @@ async function bkRestore(){const b=S.bk;if(!b||b.busy)return;if(!bkReady()){toas
   b.busy=true;render();const colls=JSON.parse(JSON.stringify(b.doc.collections)),d=bkDiff(colls),files=b.doc.files||{};let ok=0,bad=0,fn=0;
   /* Fotos und Dokumente, die es nicht mehr gibt, zuerst wieder ablegen */
   const map=new Map();
-  for(const id of [...d.changes.neu,...d.changes.anders])for(const fid of bkFileIds({changes:{[id]:colls.changes[id]}}).keys()){
+  for(const c of ['changes','offers','invoices'])for(const id of [...d[c].neu,...d[c].anders])for(const fid of bkFileIds({[c]:{[id]:colls[c][id]}}).keys()){
     if(map.has(fid))continue;let there=false;try{there=(await fetch('/_blob/'+fid)).ok}catch(e){}
     if(there){map.set(fid,fid);continue}
     if(files[fid]&&S.assets){try{const r=await S.assets.upload(b64ToBlob(files[fid].b64,files[fid].type));map.set(fid,r.id);fn++}catch(e){}}}
-  const remap=x=>{if(x.fotos)x.fotos=x.fotos.map(f=>map.has(f.id)?{...f,id:map.get(f.id)}:f);if(x.signed&&map.has(x.signed.id))x.signed={...x.signed,id:map.get(x.signed.id)};return x};
+  const remap=x=>{if(x.fotos)x.fotos=x.fotos.map(f=>map.has(f.id)?{...f,id:map.get(f.id)}:f);if(x.signed&&map.has(x.signed.id))x.signed={...x.signed,id:map.get(x.signed.id)};if(x.beleg&&map.has(x.beleg.id))x.beleg={...x.beleg,id:map.get(x.beleg.id)};return x};
   for(const c of ['tags','projects','positions','offers','invoices','changes','prices'])for(const id of [...d[c].neu,...d[c].anders]){
-    const data=c==='changes'?remap(colls[c][id]):colls[c][id];
+    const data=(c==='changes'||c==='offers'||c==='invoices')?remap(colls[c][id]):colls[c][id];
     try{await S.db.collection(c).doc(id).set(data);ok++}catch(e){bad++}}
   S.bk=null;toast(bad?`${ok} zurückgeschrieben, ${bad} fehlgeschlagen`:`${ok} ${ok===1?'Datensatz':'Datensätze'} zurückgeschrieben`+(fn?`, ${fn} ${fn===1?'Datei':'Dateien'} neu abgelegt`:''));render()}
 /* Erinnerung: nach 7 Tagen ohne Sicherung auf diesem Gerät, höchstens einmal pro Tag wegklickbar */

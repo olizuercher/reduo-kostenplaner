@@ -36,4 +36,13 @@ function calc(p){
     kvT,vgT:T('vg'),abT:T('ab'),progT,openT:T('open'),nts,ntT:T('nt'),
     resUsed,resLeft,totKv:r2(sub+res+hon),totProg:r2(progT+Math.max(resLeft,0)+hon),ex:v=>v/f,inc:v=>v/f*(1+rate),tot:v=>totOf(v,inkl,rate)};
 }
-
+/* Zahlungsstand pro Unternehmer: vergebene Offerten, freigegebene Nachträge und Rechnungen, zusammengeführt über den Firmennamen
+   (Gross-/Kleinschreibung und Leerzeichen spielen keine Rolle). Nachträge ohne Unternehmer lassen sich keiner Firma zuordnen. */
+function firmen(){const M=new Map(),key=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' '),
+  f=n=>{const k=key(n);if(!M.has(k))M.set(k,{name:String(n||'').trim()||'ohne Angabe',vg:0,nt:0,ab:0,nRe:0,schluss:false});return M.get(k)};
+  for(const o of rows('offers'))if(o.vergeben)f(o.firma).vg+=offNet(o);
+  for(const n of rows('changes'))if(n.status==='freigegeben'&&key(n.firma))f(n.firma).nt+=+n.betrag||0;
+  for(const i of rows('invoices')){const r=f(i.firma);r.ab+=+i.betrag||0;r.nRe++;if(i.art==='Schlussrechnung')r.schluss=true}
+  const out=[...M.values()];
+  for(const r of out){r.vg=r2(r.vg);r.nt=r2(r.nt);r.ab=r2(r.ab);r.soll=r2(r.vg+r.nt);r.offen=r.schluss?0:r2(Math.max(r.soll-r.ab,0));r.mehr=r.soll?r2(Math.max(r.ab-r.soll,0)):0}
+  return out.sort((a,b)=>a.name.localeCompare(b.name,'de'))}

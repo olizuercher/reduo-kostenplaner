@@ -97,3 +97,24 @@ test('Preisvorschläge: gröberer BKP der Bibliothek passt zum feineren BKP der 
 test('Bauleitung: ohne Angabe im Projekt gilt der bisherige Stand', () => {
   assert.equal(k.blOf({}).name, 'Oliver Zürcher'); assert.equal(k.blOf({ blName: 'Robin Tobler' }).name, 'Robin Tobler'); assert.equal(k.blOf({ blName: 'X' }).tel, '079 794 57 36');
 });
+test('Zahlungsstand pro Unternehmer', () => {
+  k.setze(P({ honorar: 0 }), { positions: [{ bkp: '211', menge: 1, ep: 10000 }],
+    offers: [{ bkp: '211', firma: 'Bau AG', brutto: 9000, vergeben: true }, { bkp: '25', firma: 'Sanitär GmbH', brutto: 5000, rabatt: 10, vergeben: true }, { bkp: '25', firma: 'Andere', brutto: 1, vergeben: false }],
+    invoices: [{ bkp: '211', firma: 'bau  ag', betrag: 3000, art: 'Akonto' }, { bkp: '211', firma: 'Bau AG', betrag: 2000, art: 'Akonto' }, { bkp: '25', firma: 'Sanitär GmbH', betrag: 4400, art: 'Schlussrechnung' }, { bkp: '285', firma: 'Maler X', betrag: 700, art: 'Regie' }],
+    changes: [{ bkp: '211', firma: 'Bau AG', betrag: 800, status: 'freigegeben' }, { bkp: '211', firma: 'Bau AG', betrag: 500, status: 'offen' }, { bkp: '211', firma: '', betrag: 300, status: 'freigegeben' }] });
+  const f = Object.fromEntries(k.firmen().map(r => [r.name, r]));
+  assert.deepEqual(Object.keys(f), ['Bau AG', 'Maler X', 'Sanitär GmbH']);
+  eq(f['Bau AG'].vg, 9000); eq(f['Bau AG'].nt, 800); eq(f['Bau AG'].ab, 5000); eq(f['Bau AG'].offen, 4800); assert.equal(f['Bau AG'].nRe, 2);
+  eq(f['Sanitär GmbH'].vg, 4500); eq(f['Sanitär GmbH'].offen, 0); assert.equal(f['Sanitär GmbH'].schluss, true);
+  eq(f['Maler X'].soll, 0); eq(f['Maler X'].ab, 700); eq(f['Maler X'].offen, 0);
+});
+test('Projektliste: Varianten unter dem Hauptprojekt, Archiv ausgeblendet', () => {
+  k.S.projects = [{ id: 'a', nr: '10019', name: 'Haus', createdAt: '1' }, { id: 'b', nr: '10019-V2', name: 'Haus günstig', createdAt: '2' }, { id: 'c', nr: '', name: 'Kopie', von: 'b', createdAt: '3' },
+                  { id: 'd', nr: '', name: 'Flawil', createdAt: '4' }, { id: 'e', nr: 'BSP-01', name: 'Beispiel', archiv: true, createdAt: '0' }, { id: 'f', nr: '9-V', name: 'ohne Hauptprojekt', createdAt: '5' }];
+  k.S.cur = 'd'; k.S.showArchiv = false;
+  assert.equal(k.projBase(k.S.projects[1]), 'a'); assert.equal(k.projRoot(k.S.projects[2]), 'a'); assert.equal(k.projBase(k.S.projects[5]), null);
+  const werte = h => [...h.matchAll(/value="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(werte(k.projOptions()), ['a', 'b', 'c', 'd', 'f', '__archiv']);
+  k.S.showArchiv = true; assert.deepEqual(werte(k.projOptions()), ['a', 'b', 'c', 'd', 'e', 'f', '__archiv']);
+  k.S.showArchiv = false; k.S.cur = 'e'; assert.ok(werte(k.projOptions()).includes('e'), 'das gewählte Projekt bleibt sichtbar');
+});

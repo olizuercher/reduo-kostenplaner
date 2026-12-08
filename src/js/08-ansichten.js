@@ -1,15 +1,27 @@
+/* ---------- Projektliste: Varianten stehen unter ihrem Hauptprojekt, archivierte Projekte sind ausgeblendet ---------- */
+/* Hauptprojekt einer Variante: Feld «von» (beim Kopieren gesetzt) oder dieselbe Projekt-Nr. ohne «-V…» */
+function projBase(p){if(!p)return null;if(p.von&&p.von!==p.id&&S.projects.some(z=>z.id===p.von))return p.von;
+  const m=String(p.nr||'').match(/^(.+)-V\d*$/);if(m){const b=S.projects.find(z=>z.id!==p.id&&String(z.nr||'')===m[1]);if(b)return b.id}return null}
+function projRoot(p){let r=p,n=0;for(;;){const b=projBase(r);if(!b||n++>5)return r.id;r=S.projects.find(z=>z.id===b)}}
+const projFirst=()=>(S.projects.find(z=>!z.archiv)||S.projects[0]||{}).id||null;
+function projOptions(){const show=p=>!p.archiv||S.showArchiv||p.id===S.cur,lab=p=>(p.nr?p.nr+' · ':'')+p.name;let h='';
+  for(const m of S.projects.filter(p=>projRoot(p)===p.id)){
+    const vs=S.projects.filter(p=>p.id!==m.id&&projRoot(p)===m.id).sort((a,b)=>String(a.createdAt||'').localeCompare(String(b.createdAt||'')));
+    for(const[p,v]of[[m,false],...vs.map(x=>[x,true])])if(show(p))h+=`<option value="${esc(p.id)}"${p.id===S.cur?' selected':''}>${v?'\u00a0\u00a0\u21b3 ':''}${esc(lab(p))}${p.archiv?' (Archiv)':''}</option>`}
+  const nA=S.projects.filter(p=>p.archiv).length;if(nA)h+=`<option value="__archiv">${S.showArchiv?'Archiv ausblenden':`Archiv anzeigen (${nA})`}</option>`;
+  return h}
 /* ---------- Rendering ---------- */
 let lastFocus=null;
 function renderInner(){
   if(typeof pick!=='undefined')pick.hidden=true;
   const app=$('#app');
   const sel=$('#projSelect');
-  paint(sel,S.projects.length?S.projects.map(p=>`<option value="${esc(p.id)}"${p.id===S.cur?' selected':''}>${esc((p.nr?p.nr+' · ':'')+p.name)}</option>`).join(''):'<option>Noch kein Projekt</option>');
+  paint(sel,S.projects.length?projOptions():'<option>Noch kein Projekt</option>');
   if(S.projects.length&&document.activeElement!==sel&&sel.value!==S.cur&&cur())sel.value=S.cur;
   sel.disabled=!S.projects.length;
   if(S.err){paint(app,`<div class="banner err">${esc(S.err)}</div>`);return}
   if(S.newMode){paint(app,newProjectView());return}
-  if(!cur()&&S.projects.length){S.cur=S.projects[0].id;paint(sel,sel.innerHTML);sel.value=S.cur}
+  if(!cur()&&S.projects.length){S.cur=projFirst();paint(sel,projOptions());sel.value=S.cur}
   const p=cur();
   if(!p){
     const loading=!S.ready.projects;
@@ -70,7 +82,7 @@ function kvView(p,k){
     html+=`<tr class="pos${tagOf(x)?' tagged':''}"${tagOf(x)?` style="--tc:${col(tagOf(x).color)}"`:''} data-pid="${esc(x.id)}"><td></td><td>${tagChip(x)}${x.text?`<span class="desc">${rich(x.text)}</span>`:''}${x.notiz?`<span class="note">${rich(x.notiz)}</span>`:''}${x.preisQuelle?`<span class="note">${x.preisBasis!=null&&r2(x.preisBasis)!==r2(x.ep)?`Preis angepasst – in der Bibliothek ${chf(x.preisBasis)}: `:'Preis aus Bibliothek: '}${esc(x.preisQuelle)} (intern, nicht im PDF)</span>`:''}</td><td class="num">${qty(x.menge)}</td><td>${esc(x.einheit||'')}</td><td class="num">${chf(x.ep)}</td><td class="num">${chf(posAmt(x))}</td>
       <td class="act">${moveBtns(x)}${rowSel(x)}<button class="btn ghost" data-a="kv-remember" data-id="${esc(x.id)}" title="Preis in die Preisbibliothek übernehmen">Merken</button><button class="btn ghost" data-a="kv-edit" data-id="${esc(x.id)}">Bearbeiten</button><button class="btn ghost danger" data-a="del" data-c="positions" data-id="${esc(x.id)}">Löschen</button></td></tr>`;
   }
-  return form+tagBar(p)+`<div class="tw"><table><thead><tr><th>BKP</th><th>Beschrieb</th><th class="num">Menge</th><th>Einh.</th><th class="num">Preis</th><th class="num">Betrag CHF</th><th></th></tr></thead><tbody>${html}</tbody></table></div>
+  return form+tagBar(p)+`<div class="tw"><table class="kvt"><thead><tr><th>BKP</th><th>Beschrieb</th><th class="num">Menge</th><th>Einh.</th><th class="num">Preis</th><th class="num">Betrag CHF</th><th></th></tr></thead><tbody>${html}</tbody></table></div>
   <div class="sumbox"><div class="note">Alle Preise ${k.inkl?'inkl.':'exkl.'} MWST. <label class="pdfck" style="display:inline-flex;margin:0 0 6px"><input type="checkbox" id="inklCk"${p.inklMwst?' checked':''}> Preise sind inkl. MWST erfasst</label> <span class="muted">(gilt auch für Offerten, Rechnungen und Nachträge)</span><br>Unvorhergesehenes und Honorar werden in Prozent der Positionssumme gerechnet; die Sätze lassen sich rechts direkt ändern.</div>
   <div class="sumtable">
     <div><span>Summe Positionen${k.inkl?' inkl. MWST':''}</span><span class="num">${chf(k.sub)}</span></div>
@@ -134,7 +146,7 @@ function tagSummary(k){const all=[...k.pos,...k.opts];if(!all.some(x=>tagOf(x)))
     <tr class="total"><td>Total ${k.inkl?'inkl.':'exkl.'} MWST, ohne Zuschläge</td><td class="num">${all.length}</td><td class="num">${chf(k.sub)}</td><td class="num">${k.optT?chf(k.optT):'–'}</td></tr></tbody></table></div>`}
 function optsTable(k){if(!k.opts.length)return'';
   const os=[...k.opts].sort(posCmp);
-  return `<div class="opthead"><h3 class="sub">Optionen <span class="pill">nicht im Total enthalten</span></h3>${S.tags.length?grpSel('__opt').replace('Gruppe markieren …','Alle Optionen markieren …'):''}</div><div class="tw"><table><thead><tr><th>BKP</th><th>Beschrieb</th><th class="num">Menge</th><th>Einh.</th><th class="num">Preis</th><th class="num">Betrag CHF</th><th></th></tr></thead><tbody>${os.map(x=>`<tr class="pos${tagOf(x)?' tagged':''}"${tagOf(x)?` style="--tc:${col(tagOf(x).color)}"`:''} data-pid="${esc(x.id)}"><td class="code">${esc(x.bkp)}</td><td>${tagChip(x)}${x.text?`<span class="desc">${rich(x.text)}</span>`:''}${x.notiz?`<span class="note">${rich(x.notiz)}</span>`:''}</td><td class="num">${qty(x.menge)}</td><td>${esc(x.einheit||'')}</td><td class="num">${chf(x.ep)}</td><td class="num">${chf(posAmt(x))}</td>
+  return `<div class="opthead"><h3 class="sub">Optionen <span class="pill">nicht im Total enthalten</span></h3>${S.tags.length?grpSel('__opt').replace('Gruppe markieren …','Alle Optionen markieren …'):''}</div><div class="tw"><table class="kvt"><thead><tr><th>BKP</th><th>Beschrieb</th><th class="num">Menge</th><th>Einh.</th><th class="num">Preis</th><th class="num">Betrag CHF</th><th></th></tr></thead><tbody>${os.map(x=>`<tr class="pos${tagOf(x)?' tagged':''}"${tagOf(x)?` style="--tc:${col(tagOf(x).color)}"`:''} data-pid="${esc(x.id)}"><td class="code">${esc(x.bkp)}</td><td>${tagChip(x)}${x.text?`<span class="desc">${rich(x.text)}</span>`:''}${x.notiz?`<span class="note">${rich(x.notiz)}</span>`:''}</td><td class="num">${qty(x.menge)}</td><td>${esc(x.einheit||'')}</td><td class="num">${chf(x.ep)}</td><td class="num">${chf(posAmt(x))}</td>
     <td class="act">${moveBtns(x)}${rowSel(x)}<button class="btn ghost" data-a="kv-edit" data-id="${esc(x.id)}">Bearbeiten</button><button class="btn ghost danger" data-a="del" data-c="positions" data-id="${esc(x.id)}">Löschen</button></td></tr>`).join('')}<tr class="total"><td></td><td colspan="4">Total Optionen ${k.inkl?'inkl.':'exkl.'} MWST</td><td class="num">${chf(k.optT)}</td><td></td></tr></tbody></table></div>`}
 
 /* --- Einheiten --- */
@@ -233,6 +245,7 @@ function readProjFields(){return{name:$('#pdName').value.trim(),nr:$('#pdNr').va
 function blOf(p){p=p||{};return{name:p.blName||'Oliver Zürcher',tel:p.blTel||'079 794 57 36',mail:p.blMail||'oliver.zuercher@reduo.ch'}}
 function pdView(p){return`<form class="form" id="fPd">${projFields(p)}<div class="wide"><button class="btn primary" type="submit">Projektdaten speichern</button></div></form>
   <div class="danger-zone" style="border-top:0;margin-top:20px;padding-top:0"><span>Kopie dieses KV als Variante anlegen (alle Positionen, ohne Offerten und Rechnungen).</span><button class="btn" data-a="dup-proj">Als Variante kopieren</button></div>
+  <div class="danger-zone" style="border-top:0;margin-top:12px;padding-top:0"><span>${p.archiv?'Dieses Projekt ist archiviert und erscheint nur mit «Archiv anzeigen» in der Auswahl.':'Abgeschlossenes Projekt aus der Auswahl nehmen. Die Daten bleiben erhalten.'}</span><button class="btn" data-a="arch-proj">${p.archiv?'Aus dem Archiv holen':'Archivieren'}</button></div>
   <div class="danger-zone"><span>Projekt mit allen Positionen, Offerten, Rechnungen und Nachträgen löschen. Das lässt sich nur aus einer Sicherung rückgängig machen${lsGet('kv.lastBackup')?' (letzte auf diesem Gerät: '+esc(dch(lsGet('kv.lastBackup').slice(0,10)))+')':' – auf diesem Gerät gibt es noch keine'}.</span><button class="btn danger" data-a="del-proj">Projekt löschen</button></div>`}
 function newProjectView(){return`<section class="phead"><div><h1>Neues Projekt</h1><div class="meta">Die Angaben lassen sich später unter «Projektdaten» ändern.</div></div></section>
   <form class="form" id="fNew">${projFields({})}
@@ -260,10 +273,10 @@ function ofView(p,k){
     html+=`<tr class="g1"><td class="mono">${esc(c)}</td><td colspan="4">${esc(r.name)}${r.ohneKv?' <span class="pill bad">kein KV-Gewerk</span>':''}</td><td class="num"><span class="pill">KV ${chf(kv)}</span></td><td colspan="2"></td></tr>`;
     if(!list.length){html+=`<tr><td></td><td colspan="7" style="color:var(--muted)">Noch keine Offerte für dieses Gewerk</td></tr>`;continue}
     list.forEach((o,i)=>{const n=offNet(o),teil=o.vergeben&&Array.isArray(o.deckt),kvO=teil?r2(r.pos.filter(x=>o.deckt.includes(x.id)).reduce((a,x)=>a+posAmt(x),0)):kv,d=kvO?(n-kvO)/kvO*100:null;
-      html+=`<tr class="pos"><td></td><td>${esc(o.firma)} ${i===0&&list.length>1?'<span class="pill good">günstigste</span>':''} ${o.vergeben?'<span class="pill acc">vergeben</span>':''}<span class="note">${esc(dch(o.datum))}${o.rabatt?` · Rabatt ${esc(o.rabatt)} %`:''}${o.skonto?` · Skonto ${esc(o.skonto)} %`:''}</span></td>
+      html+=`<tr class="pos"><td></td><td>${esc(o.firma)} ${i===0&&list.length>1?'<span class="pill good">günstigste</span>':''} ${o.vergeben?'<span class="pill acc">vergeben</span>':''}<span class="note">${esc(dch(o.datum))}${o.rabatt?` · Rabatt ${esc(o.rabatt)} %`:''}${o.skonto?` · Skonto ${esc(o.skonto)} %`:''}</span>${belegLink(o,'Offerte')}</td>
       <td class="num">${chf(o.brutto)}</td><td class="num">${o.rabatt||o.skonto?'−'+chf((+o.brutto||0)-n):''}</td><td></td><td class="num"><b>${chf(n)}</b></td>
       <td class="num">${d==null?'':`<span class="delta ${d>0.05?'bad':d<-0.05?'good':''}">${d>=0?'+':''}${d.toFixed(1)} %</span>`}</td>
-      <td class="act"><button class="btn ghost" data-a="of-award" data-id="${esc(o.id)}">${o.vergeben?'Vergabe aufheben':'Vergeben'}</button><button class="btn ghost" data-a="of-edit" data-id="${esc(o.id)}">Bearbeiten</button><button class="btn ghost danger" data-a="del" data-c="offers" data-id="${esc(o.id)}">Löschen</button></td></tr>`;
+      <td class="act"><button class="btn ghost" data-a="of-award" data-id="${esc(o.id)}">${o.vergeben?'Vergabe aufheben':'Vergeben'}</button>${belegBtn('offers',o)}<button class="btn ghost" data-a="of-edit" data-id="${esc(o.id)}">Bearbeiten</button><button class="btn ghost danger" data-a="del" data-c="offers" data-id="${esc(o.id)}">Löschen</button></td></tr>`;
       if(o.vergeben&&r.pos.length>1)html+=`<tr class="deckt"><td></td><td colspan="7"><span class="note">Diese Vergabe deckt ab:</span>${[...r.pos].sort(posCmp).map(x=>`<label class="dk"><input type="checkbox" class="dkCk" data-of="${esc(o.id)}" data-pos="${esc(x.id)}"${!teil||o.deckt.includes(x.id)?' checked':''}> <span class="mono">${esc(x.bkp)}</span> ${esc(plainRich(x.text||bkpName(x.bkp)))} <span class="mono">${chf(posAmt(x))}</span></label>`).join('')}<span class="note">Nicht abgedeckte Positionen bleiben mit ihrem KV-Betrag in der Prognose${teil?` (KV der abgedeckten Positionen: ${chf(kvO)})`:''}.</span></td></tr>`});
   }
   return form+`<div class="tw"><table><thead><tr><th>Gewerk</th><th>Unternehmer</th><th class="num">Offerte</th><th class="num">Abzüge</th><th></th><th class="num">Netto CHF</th><th class="num">zum KV</th><th></th></tr></thead><tbody>${html}</tbody></table></div>
@@ -280,6 +293,11 @@ function kkSummary(p,k){
   return `<h3 class="sub">Gesamtkosten mit Reserve</h3><div class="tw kksum"><table style="min-width:0"><thead><tr><th>Beträge ${k.mwL} MWST</th><th class="num">KV</th><th class="num">Prognose</th></tr></thead><tbody>
     ${rowsS.map(([l,a,b,n])=>`<tr><td>${l}${n?`<span class="note">${n}</span>`:''}</td><td class="num">${chf(a)}</td><td class="num">${chf(b)}</td></tr>`).join('')}
     ${line('Total exkl. MWST',tk.ex,tp.ex,'sum')}${line(`MWST ${esc(p.mwst??8.1)} %`,tk.mw,tp.mw)}${line('Total inkl. MWST',tk.inc,tp.inc,'total')}</tbody></table></div>`}
+function kkFirmen(k){const fs=firmen();if(!fs.length)return'';
+  const st=r=>r.schluss?'<span class="pill good">Schlussrechnung</span>':!r.soll?'<span class="pill bad">ohne Vergabe</span>':r.mehr?'<span class="pill bad">über Vergabe</span>':r.nRe?`<span class="pill">${r.nRe} ${r.nRe===1?'Rechnung':'Rechnungen'}</span>`:'<span class="pill">noch keine Rechnung</span>';
+  const T=key=>r2(fs.reduce((a,r)=>a+r[key],0));
+  return `<h3 class="sub">Zahlungsstand pro Unternehmer</h3><div class="tw"><table><thead><tr><th>Unternehmer</th><th class="num">Vergeben</th><th class="num">Nachträge</th><th class="num">Abgerechnet</th><th class="num">Offen</th><th>Stand</th></tr></thead><tbody>${fs.map(r=>`<tr><td>${esc(r.name)}</td><td class="num">${r.vg?chf(r.vg):''}</td><td class="num">${r.nt?chf(r.nt):''}</td><td class="num">${chf(r.ab)}</td><td class="num">${chf(r.offen)}</td><td>${st(r)}</td></tr>`).join('')}<tr class="total"><td>Total ${k.mwL} MWST</td><td class="num">${chf(T('vg'))}</td><td class="num">${chf(T('nt'))}</td><td class="num">${chf(T('ab'))}</td><td class="num">${chf(T('offen'))}</td><td></td></tr></tbody></table></div>
+  <p class="kknote">Offen = vergeben plus freigegebene Nachträge minus abgerechnet; nach einer Schlussrechnung gilt der Unternehmer als abgerechnet. Die Zuordnung läuft über den Firmennamen.</p>`}
 function kkView(p,k){
   const e=S.edit.iv?k.invs.find(x=>x.id===S.edit.iv):null;
   const form=`<form class="entry inv${e?' editing':''}" id="fIv" autocomplete="off">
@@ -299,8 +317,9 @@ function kkView(p,k){
   <tbody>${rowsH}<tr class="total"><td></td><td>Total Gewerke ${k.mwL} MWST</td><td class="num">${chf(k.kvT)}</td><td class="num">${chf(k.vgT)}</td><td class="num">${chf(k.ntT)}</td><td class="num">${chf(k.abT)}</td><td class="num">${chf(k.openT)}</td><td class="num">${chf(k.progT)}</td><td class="num"><span class="delta ${k.progT-k.kvT>0.5?'bad':'good'}">${k.progT-k.kvT>=0?'+':''}${chf(k.progT-k.kvT)}</span></td></tr></tbody></table></div>
   <p class="kknote">Prognose = vergebener Betrag plus KV-Betrag der nicht vergebenen Positionen (ohne Vergabe der ganze KV-Betrag) plus freigegebene Nachträge; ist mehr abgerechnet, zählt das Abgerechnete. Alle Beträge ${k.mwL} MWST.</p>
   ${kkSummary(p,k)}
+  ${kkFirmen(k)}
   <p class="kknote">Freigegebene Nachträge der Art «Unvorhergesehenes» zehren an der Reserve; was übrig bleibt, zählt weiterhin zur Prognose.</p>
   <h3 class="sub">Rechnungen</h3>
-  ${inv.length?`<div class="tw"><table><thead><tr><th>Datum</th><th>Gewerk</th><th>Unternehmer</th><th>Nr.</th><th>Art</th><th class="num">Betrag ${k.mwL}</th><th></th></tr></thead><tbody>${inv.map(i=>`<tr class="pos"><td class="mono">${esc(dch(i.datum))}</td><td class="code">${esc(gwOf(p,i.bkp))}</td><td>${esc(i.firma)}</td><td class="mono">${esc(i.nr||'')}</td><td>${esc(i.art||'')}</td><td class="num">${chf(i.betrag)}</td><td class="act"><button class="btn ghost" data-a="iv-edit" data-id="${esc(i.id)}">Bearbeiten</button><button class="btn ghost danger" data-a="del" data-c="invoices" data-id="${esc(i.id)}">Löschen</button></td></tr>`).join('')}</tbody></table></div>`:'<p style="color:var(--muted)">Noch keine Rechnungen erfasst.</p>'}`;
+  ${inv.length?`<div class="tw"><table><thead><tr><th>Datum</th><th>Gewerk</th><th>Unternehmer</th><th>Nr.</th><th>Art</th><th class="num">Betrag ${k.mwL}</th><th></th></tr></thead><tbody>${inv.map(i=>`<tr class="pos"><td class="mono">${esc(dch(i.datum))}</td><td class="code">${esc(gwOf(p,i.bkp))}</td><td>${esc(i.firma)}${belegLink(i,'Rechnung')}</td><td class="mono">${esc(i.nr||'')}</td><td>${esc(i.art||'')}</td><td class="num">${chf(i.betrag)}</td><td class="act">${belegBtn('invoices',i)}<button class="btn ghost" data-a="iv-edit" data-id="${esc(i.id)}">Bearbeiten</button><button class="btn ghost danger" data-a="del" data-c="invoices" data-id="${esc(i.id)}">Löschen</button></td></tr>`).join('')}</tbody></table></div>`:'<p style="color:var(--muted)">Noch keine Rechnungen erfasst.</p>'}`;
 }
 

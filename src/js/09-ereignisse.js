@@ -11,10 +11,10 @@ document.addEventListener('submit',async ev=>{
     S.srcPick=null;delete d.id;
     if(await save('positions',id,d)){S.edit.kv=null;lastFocus='kvBkp';toast(old?'Position gespeichert':'Position hinzugefügt');render()}}
   if(f.id==='fOf'){const id=S.edit.of||uid();const old=S.offers.find(x=>x.id===id);
-    const d={pid:S.cur,bkp:gwRead('of'),firma:$('#ofFirma').value.trim(),brutto:pnum($('#ofBrutto').value),rabatt:pnum($('#ofRab').value),skonto:pnum($('#ofSko').value),datum:$('#ofDat').value,vergeben:old?.vergeben||false,notiz:old?.notiz||''};
+    const d={...(old||{}),pid:S.cur,bkp:gwRead('of'),firma:$('#ofFirma').value.trim(),brutto:pnum($('#ofBrutto').value),rabatt:pnum($('#ofRab').value),skonto:pnum($('#ofSko').value),datum:$('#ofDat').value,vergeben:old?.vergeben||false,notiz:old?.notiz||''};delete d.id;
     if(!d.bkp)return;if(await save('offers',id,d)){const ap=d.vergeben&&S.prices.find(r=>r.id==='auto-of-'+id);if(ap){const n={...ap,bkp:d.bkp,preis:autoPrice(d).preis,firma:d.firma,datum:d.datum||ap.datum};delete n.id;await save('prices','auto-of-'+id,n)}S.edit.of=null;lastFocus='ofGw';toast(old?'Offerte gespeichert':'Offerte erfasst');render()}}
   if(f.id==='fIv'){const id=S.edit.iv||uid();const old=S.invoices.find(x=>x.id===id);
-    const d={pid:S.cur,bkp:gwRead('iv'),firma:$('#ivFirma').value.trim(),nr:$('#ivNr').value.trim(),art:$('#ivArt').value,datum:$('#ivDat').value,betrag:pnum($('#ivBetrag').value)};
+    const d={...(old||{}),pid:S.cur,bkp:gwRead('iv'),firma:$('#ivFirma').value.trim(),nr:$('#ivNr').value.trim(),art:$('#ivArt').value,datum:$('#ivDat').value,betrag:pnum($('#ivBetrag').value)};delete d.id;
     if(!d.bkp)return;if(await save('invoices',id,d)){S.edit.iv=null;lastFocus='ivGw';toast(old?'Rechnung gespeichert':'Rechnung erfasst');render()}}
   if(f.id==='fPr'){const id=S.edit.pr||uid();const old=S.prices.find(x=>x.id===id);
     const d={bkp:$('#prBkp').value.trim(),text:$('#prText').value.trim(),einheit:$('#prEh').value.trim()||'psch',preis:pnum($('#prPreis').value),quelle:old?.quelle||'Manuell',firma:$('#prFirma').value.trim(),datum:$('#prDat').value,projekt:old?.projekt||'',notiz:$('#prNote').value.trim()};
@@ -37,6 +37,7 @@ async function copyPositions(from,to,mitPreis){let ok=true;
   return ok}
 document.addEventListener('change',async ev=>{
   const t=ev.target;
+  if(t.id==='projSelect'&&t.value==='__archiv'){S.showArchiv=!S.showArchiv;render();t.value=S.cur;return}
   if(t.id==='projSelect'){ntFormReset();S.cur=t.value;S.edit={kv:null,of:null,iv:null,pr:null,nt:null,lb:null};lsSet('kv.cur',S.cur);render()}
   if(t.classList.contains('rowTag')){const x=S.positions.find(z=>z.id===t.dataset.id);if(!x||!t.value)return;const tag=t.value==='__none'?'':t.value;
     const d={...x,tag};delete d.id;if(await save('positions',x.id,d))toast(tag?'Markiert':'Markierung entfernt');return}
@@ -89,19 +90,20 @@ document.addEventListener('click',async ev=>{
   if(a==='pr-import'){importPrices();return}
   if(a==='del'||a==='del-proj'){
     if(!b.classList.contains('armed')){b.classList.add('armed');b.dataset.t=b.textContent;b.textContent='Wirklich löschen?';setTimeout(()=>{if(b.isConnected){b.classList.remove('armed');b.textContent=b.dataset.t}},3500);return}
-    if(a==='del'){const c=b.dataset.c,gone=c==='changes'?ntFileIds(S.changes.find(z=>z.id===id)):[];if(!(await del(c,id)))return;if(gone.length)dropAssets(gone,{except:z=>z.id===id});
+    if(a==='del'){const c=b.dataset.c,gone=c==='changes'?ntFileIds(S.changes.find(z=>z.id===id)):(c==='offers'||c==='invoices')?[belegId(S[c].find(z=>z.id===id))].filter(Boolean):[];if(!(await del(c,id)))return;if(gone.length)dropAssets(gone,{except:z=>z.id===id});
       if(c==='offers'&&S.prices.some(r=>r.id==='auto-of-'+id))await del('prices','auto-of-'+id);
       if(c==='tags'){let n=0;for(const x of S.positions.filter(z=>z.tag===id)){const d={...x,tag:''};delete d.id;if(await save('positions',x.id,d))n++}toast(n?`Markierung gelöscht und bei ${n} ${n===1?'Position':'Positionen'} entfernt`:'Gelöscht');return}
       toast('Gelöscht');return}
-    const pid=S.cur;const goneP=S.changes.filter(z=>z.pid===pid).flatMap(ntFileIds);for(const c of['positions','offers','invoices','changes'])for(const r of S[c].filter(x=>x.pid===pid))if(!(await del(c,r.id))){toast('Projekt nicht vollständig gelöscht – bitte nochmals versuchen');return}
-    if(!(await del('projects',pid)))return;if(goneP.length)dropAssets(goneP,{except:z=>z.pid===pid});S.cur=(S.projects.find(z=>z.id!==pid)||{}).id||null;lsSet('kv.cur',S.cur||'');S.tab='kv';toast('Projekt gelöscht');render();return}
+    const pid=S.cur;const goneP=S.changes.filter(z=>z.pid===pid).flatMap(ntFileIds).concat([...S.offers,...S.invoices].filter(z=>z.pid===pid).map(belegId).filter(Boolean));for(const c of['positions','offers','invoices','changes'])for(const r of S[c].filter(x=>x.pid===pid))if(!(await del(c,r.id))){toast('Projekt nicht vollständig gelöscht – bitte nochmals versuchen');return}
+    if(!(await del('projects',pid)))return;if(goneP.length)dropAssets(goneP,{except:z=>z.pid===pid});S.cur=(S.projects.find(z=>z.id!==pid&&!z.archiv)||S.projects.find(z=>z.id!==pid)||{}).id||null;lsSet('kv.cur',S.cur||'');S.tab='kv';toast('Projekt gelöscht');render();return}
   if(a==='mv-up'||a==='mv-down'){b.disabled=true;await movePos(id,a==='mv-up'?-1:1);return}
   if(a==='tag-new'){S.tagNew=true;lastFocus='tagName';render();return}
   if(a==='tag-cancel'){S.tagNew=false;render();return}
-  if(a==='dup-proj'){const p=cur();if(!p)return;b.disabled=true;const nid=uid();const d={...p,name:p.name+' – Variante',nr:p.nr?p.nr+'-V':'',createdAt:new Date().toISOString(),unvollstaendig:true};delete d.id;delete d.beispiel;
+  if(a==='dup-proj'){const p=cur();if(!p)return;b.disabled=true;const nid=uid();const d={...p,name:p.name+' – Variante',nr:p.nr?p.nr+'-V':'',createdAt:new Date().toISOString(),unvollstaendig:true,von:projRoot(p)};delete d.id;delete d.beispiel;delete d.archiv;
     if(!(await save('projects',nid,d))){b.disabled=false;return}
     const ok=await copyPositions(p.id,nid,true);
     S.cur=nid;lsSet('kv.cur',nid);S.tab='kv';lsSet('kv.tab','kv');toast(ok?'Variante angelegt – Original unverändert':'Variante ist unvollständig – bitte löschen und nochmals kopieren');render();return}
+  if(a==='arch-proj'){const p=cur();if(p&&await saveProj({archiv:!p.archiv}))toast(p.archiv?'Projekt ist wieder in der Auswahl':'Projekt archiviert – in der Auswahl unter «Archiv anzeigen»');return}
   if(a==='pdf-kv'||a==='pdf-kk'){makePdf(a==='pdf-kv'?'kv':'kk');return}
   if(a==='prev-kv'||a==='prev-kk'){makePdf(a==='prev-kv'?'kv':'kk',true);return}
   if(a==='prev-close'){closePreview();return}

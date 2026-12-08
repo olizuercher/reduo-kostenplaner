@@ -10,7 +10,7 @@ async function boot(){
       S[c]=snap.docs.map(d=>({id:d.id,...d.data()}));
       if(!snap.metadata.fromCache){S.ready[c]=true;if(Object.values(S.ready).every(Boolean)){clearTimeout(timer);S.stale=false}}
       if(c==='projects'){S.projects.sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
-        if(!cur()&&S.projects.length)S.cur=S.projects[0].id}
+        if(!cur()&&S.projects.length)S.cur=projFirst()}
       if(c==='prices'&&S.tab==='pr'&&document.activeElement&&document.activeElement.id==='prQ'){renderPrTable();return}
       render();
     },e=>{clearTimeout(timer);S.err='Daten konnten nicht geladen werden ('+e.code+'). Lade die Seite später neu.';render()});

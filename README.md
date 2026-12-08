@@ -12,8 +12,11 @@ Testen: `node --test test/*.test.mjs`
 
 Vor jeder Veröffentlichung: bauen, testen, Seite im Browser prüfen. Veröffentlicht wird `dist/`.
 
-Veröffentlicht am 08.12.2026: Version 1796725754-6a24.
-Enthält: Befunde 1–6, Rundung, Risiken 8–10, Bauleitung pro Projekt, Preisvorschläge, gezieltes Neuzeichnen
-(`src/js/07a-zeichnen.js`), einheitliches Design, Formulare leeren sich nach dem Speichern.
-Datenänderungen stehen unter `migrationen/` (08.12.2026: Preise unter BKP 281 feiner gegliedert).
-Offen: Freigabe für weitere Nutzer (macht der Besitzer).
+Veröffentlicht am 08.12.2026: Version 1796728038-51fd.
+
+Browser-Test: `test/browser/browser_test.py` (Aufruf steht im Kopf der Datei). Mit einer Sicherung des Nutzers
+vergleicht er zusätzlich die KV-Totale der echten Projekte. Die Sicherung gehört nicht ins Repository.
+
+Datenänderungen stehen unter `migrationen/`.
+
+Offen: Sicherung ins OneDrive (Ablageort offen), Freigabe für weitere Nutzer (macht der Besitzer).

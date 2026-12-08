@@ -1,4 +1,8 @@
-# Browser-Test (vor jeder Veröffentlichung)
+# Browser-Test
+
+Seit dem 08.12.2026 läuft der Ablauf als Skript: `test/browser/browser_test.py`.
+Die Liste unten beschreibt, was von Hand geprüft wurde, bevor es das Skript gab.
+
 
 Die gebaute Seite `dist/` wird in der Artifact-Ansicht gestartet (leere Testdatenbank, keine echten Daten).
 Ablauf, Stand 08.12.2026 ohne Fehler durchgelaufen:

@@ -11,7 +11,7 @@ export function laden() {
     localStorage: { getItem: () => null, setItem: noop }, Intl, crypto: globalThis.crypto, console, setTimeout, clearTimeout,
   });
   for (const m of MODULE) vm.runInContext(fs.readFileSync(path.join(src, m), 'utf8'), ctx, { filename: m });
-  const api = vm.runInContext('({S,calc,r2,r5,totOf,posAmt,offNet,pnum,chf,gwKey,gwOf,gwMerge,gwSplit,gwName,zahlOk,bkpOk,richTokens,plainRich,bkpName,BKP_CODES,dch,matchPrices,blOf})', ctx);
+  const api = vm.runInContext('({S,calc,r2,r5,totOf,posAmt,offNet,pnum,chf,gwKey,gwOf,gwMerge,gwSplit,gwName,zahlOk,bkpOk,richTokens,plainRich,bkpName,BKP_CODES,dch,matchPrices,blOf,firmen,projBase,projRoot,projOptions})', ctx);
   api.setze = (proj, d = {}) => { const S = api.S; S.projects = [proj]; S.cur = proj.id;
     for (const c of ['positions','offers','invoices','changes']) S[c] = (d[c] || []).map((x, i) => ({ id: c + i, pid: proj.id, ...x })); return proj; };
   return api;

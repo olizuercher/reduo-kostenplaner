@@ -19,6 +19,20 @@ async function makePdf(kind,preview){
   y+=3;
   const head={fillColor:[236,239,236],textColor:[60,60,60],fontStyle:'bold',fontSize:8};
   if(kind==='kv'){
+    const tot=[[k.inkl?'Summe Positionen inkl. MWST':'Summe Positionen',chfPdf(k.sub)],[`Unvorhergesehenes ${p.reserve??10} %`,chfPdf(k.res)]];
+    if(+p.honorar)tot.push([`Honorar / Bauleitung ${p.honorar} %`,chfPdf(k.hon)]);
+    tot.push(['Total exkl. MWST',chfPdf(k.net)],[`${k.inkl?'enthaltene ':''}MWST ${p.mwst??8.1} %`,chfPdf(k.mw)],['Total inkl. MWST',chfPdf(k.gross)]);
+    const drawTot=yy=>{doc.autoTable({startY:yy,body:tot,theme:'plain',styles:{fontSize:9,cellPadding:1.6},margin:{left:110,right:W-R},columnStyles:{1:{halign:'right'}},
+      didParseCell:d=>{if(d.row.index===tot.length-1||d.row.index===tot.length-3){d.cell.styles.fontStyle='bold'}if(d.row.index===tot.length-1){d.cell.styles.fontSize=10.5;d.cell.styles.lineWidth={top:.4};d.cell.styles.lineColor=[20,20,20]}}});return doc.lastAutoTable.finalY};
+    /* Grössere KV beginnen mit einer Zusammenfassung nach Hauptgruppen und dem Total; die Positionen folgen ab Seite 2 */
+    if(k.pos.length>10){const sg=new Map();for(const x of k.pos){const c2=String(x.bkp).slice(0,2);sg.set(c2,(sg.get(c2)||0)+posAmt(x))}
+      doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(8,48,41);doc.text('Zusammenfassung',L,y+3);y+=6;
+      doc.autoTable({startY:y,head:[['BKP','Hauptgruppe','Betrag CHF']],body:[...sg.entries()].sort((a,b)=>a[0].localeCompare(b[0])).map(([c,v])=>[c,BKP[c]||'',chfPdf(v)]),theme:'plain',headStyles:head,
+        styles:{fontSize:9.5,cellPadding:1.8,lineColor:[220,224,220],lineWidth:{bottom:.1}},columnStyles:{0:{cellWidth:16,fontStyle:'bold',textColor:[8,48,41]},2:{halign:'right',cellWidth:34}},margin:{left:L,right:W-R},
+        didParseCell:d=>{if(d.section==='head'&&d.column.index===2)d.cell.styles.halign='right'}});
+      y=drawTot(doc.lastAutoTable.finalY+5)+6;
+      doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(110);doc.text(`Die ${k.pos.length} Positionen im Einzelnen folgen ab der nächsten Seite${k.opts.length?', die Optionen danach':''}.`,L,y);
+      doc.addPage();y=20;doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(8,48,41);doc.text('Positionen im Einzelnen',L,y);y+=5}
     const body=[];const sorted=[...k.pos].sort(posCmp);
     let g2=null,g3=null;
     for(const x of sorted){const c2=String(x.bkp).slice(0,2);
@@ -35,11 +49,7 @@ async function makePdf(kind,preview){
         if(d.section==='body'&&d.cell.raw&&d.cell.raw.richT!=null){const ls=cellLines(doc,d.cell.raw,78-3.3);doc.setTextColor(20);
         drawLines(doc,ls,d.cell.x+d.cell.padding('left'),d.cell.y+d.cell.padding('top'),null,true)}}});
     y=doc.lastAutoTable.finalY+6;
-    const tot=[[k.inkl?'Summe Positionen inkl. MWST':'Summe Positionen',chfPdf(k.sub)],[`Unvorhergesehenes ${p.reserve??10} %`,chfPdf(k.res)]];
-    if(+p.honorar)tot.push([`Honorar / Bauleitung ${p.honorar} %`,chfPdf(k.hon)]);
-    tot.push(['Total exkl. MWST',chfPdf(k.net)],[`${k.inkl?'enthaltene ':''}MWST ${p.mwst??8.1} %`,chfPdf(k.mw)],['Total inkl. MWST',chfPdf(k.gross)]);
-    doc.autoTable({startY:y,body:tot,theme:'plain',styles:{fontSize:9,cellPadding:1.6},margin:{left:110,right:W-R},columnStyles:{1:{halign:'right'}},
-      didParseCell:d=>{if(d.row.index===tot.length-1||d.row.index===tot.length-3){d.cell.styles.fontStyle='bold'}if(d.row.index===tot.length-1){d.cell.styles.fontSize=10.5;d.cell.styles.lineWidth={top:.4};d.cell.styles.lineColor=[20,20,20]}}});
+    drawTot(y);
     y=doc.lastAutoTable.finalY+8;
     if(k.opts.length){if(y>245){doc.addPage();y=20}
       doc.setFont('helvetica','bold');doc.setFontSize(11);doc.setTextColor(8,48,41);doc.text('Optionen',L,y);

@@ -5,9 +5,13 @@ const NT_ART=['Unvorhergesehenes','Bestellungsänderung Bauherr','Mehrmenge','Mi
 const NT_ST={offen:'in Prüfung',freigegeben:'freigegeben',abgelehnt:'abgelehnt'};
 S.assets=null;S.ntFotos=[];S.ntNew=[];S.ntGone=[];
 /* Dateien, auf die kein Nachtrag mehr verweist, aus der Ablage entfernen */
+const belegId=x=>x&&x.beleg&&x.beleg.id;
+function belegLink(x,was){return x.beleg?`<span class="note ntdoc"><a href="/_blob/${esc(x.beleg.id)}" target="_blank" rel="noopener">${was} öffnen</a> · abgelegt ${esc(dch(x.beleg.datum))}</span>`:''}
+function belegBtn(c,x){return `<button class="btn ghost" data-a="beleg" data-c="${c}" data-id="${esc(x.id)}"${S.assets?'':' disabled title="Hochladen ist in dieser Ansicht nicht möglich"'}>${x.beleg?'Beleg ersetzen':'Beleg ablegen'}</button>`}
 function ntFileIds(x){return[...((x&&x.fotos)||[]).map(f=>f&&f.id),x&&x.signed&&x.signed.id].filter(Boolean)}
 async function dropAssets(ids,opt){opt=opt||{};if(!S.assets||!S.assets.delete)return;const refs=new Set(opt.keep||[]);
   for(const x of S.changes){if(opt.except&&opt.except(x))continue;for(const id of ntFileIds(x))refs.add(id)}
+  for(const x of [...S.offers,...S.invoices]){if(opt.except&&opt.except(x))continue;if(belegId(x))refs.add(belegId(x))}
   for(const id of new Set(ids)){if(!id||refs.has(id))continue;try{await S.assets.delete(id)}catch(e){}}}
 /* Formular leeren; hochgeladene, aber nie gespeicherte Fotos werden wieder gelöscht */
 function ntFormReset(){const neu=S.ntNew||[];S.ntFotos=[];S.ntNew=[];S.ntGone=[];if(neu.length)dropAssets(neu)}
@@ -116,6 +120,12 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest&&ev.targe
       try{const blob=f.type&&f.type.startsWith('image/')?await shrinkImg(f,2400):f;const r=await S.assets.upload(blob);const cur0=S.changes.find(z=>z.id===x.id)||x;
         const d={...cur0,signed:{id:r.id,name:f.name,datum:today()},status:'freigegeben',freigabeDatum:cur0.status==='freigegeben'&&cur0.freigabeDatum?cur0.freigabeDatum:today(),freigabeVon:cur0.freigabeVon||'unterschriebenes Dokument abgelegt'};delete d.id;
         if(await save('changes',x.id,d)){toast('Unterschrift abgelegt – Nachtrag freigegeben und in der Kostenkontrolle');if(cur0.signed&&cur0.signed.id&&cur0.signed.id!==r.id)dropAssets([cur0.signed.id],{except:z=>z.id===x.id,keep:ntFileIds(d)})}}catch(e){toast('Dokument konnte nicht abgelegt werden')}});return}
+  if(a==='beleg'){const c=b.dataset.c;if(!S.assets){toast('Hochladen ist in dieser Ansicht nicht möglich');return}const x=(S[c]||[]).find(z=>z.id===id);if(!x)return;
+    pickFiles('application/pdf,image/*',false,async fs=>{const f=fs[0];toast('Beleg wird abgelegt …');
+      try{const blob=f.type&&f.type.startsWith('image/')?await shrinkImg(f,2400):f;const r=await S.assets.upload(blob);const cur0=S[c].find(z=>z.id===id)||x;
+        const d={...cur0,beleg:{id:r.id,name:f.name,datum:today()}};delete d.id;
+        if(await save(c,id,d)){toast('Beleg abgelegt');if(belegId(cur0)&&belegId(cur0)!==r.id)dropAssets([belegId(cur0)],{except:z=>z.id===id,keep:[r.id]})}
+        else dropAssets([r.id],{keep:[]})}catch(e){toast('Beleg konnte nicht abgelegt werden')}});return}
   if(a==='nt-ok'||a==='nt-no'||a==='nt-open'){const x=S.changes.find(z=>z.id===id);if(!x)return;const st=a==='nt-ok'?'freigegeben':a==='nt-no'?'abgelehnt':'offen';
     const d={...x,status:st,freigabeDatum:st==='offen'?'':today()};delete d.id;if(await save('changes',id,d))toast(st==='freigegeben'?'Nachtrag freigegeben – zählt jetzt in der Prognose':st==='abgelehnt'?'Nachtrag abgelehnt':'Nachtrag wieder offen');return}
   if(a==='nt-pdf'||a==='nt-prev'){makeNtPdf(id,a==='nt-prev');return}
