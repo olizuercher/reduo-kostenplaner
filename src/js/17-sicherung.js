@@ -72,10 +72,53 @@ async function bkRestore(){const b=S.bk;if(!b||b.busy)return;if(!bkReady()){toas
     const data=(c==='changes'||c==='offers'||c==='invoices')?remap(colls[c][id]):colls[c][id];
     try{await S.db.collection(c).doc(id).set(data);ok++}catch(e){bad++}}
   S.bk=null;toast(bad?`${ok} zurückgeschrieben, ${bad} fehlgeschlagen`:`${ok} ${ok===1?'Datensatz':'Datensätze'} zurückgeschrieben`+(fn?`, ${fn} ${fn===1?'Datei':'Dateien'} neu abgelegt`:''));render()}
-/* Erinnerung: nach 7 Tagen ohne Sicherung auf diesem Gerät, höchstens einmal pro Tag wegklickbar */
 const BK_TAGE=7;
+/* ---------- Sicherung ins OneDrive über den Connector Microsoft 365 ---------- */
+/* Ablage: OneDrive Robin Tobler, Reduo / Reduo GmbH / IT / Reduo-Kostenplaner. Nur die Daten, ohne Fotos und Belege
+   (eine Datei darf höchstens 1 MB gross sein). Automatisch beim Öffnen, wenn die letzte Sicherung von diesem Gerät
+   älter als BK_TAGE ist; sonst über den Knopf im Register «Sicherung». */
+const BK_CLOUD={server:'Microsoft 365',tool:'sharepoint_upload_file',driveId:'b!sqZD_-DRi0ezjeN9nl0sKcUL5GWx5DdDnUNa6VZS9W_wx3dzFj7cRZE7wthCdBn5',parentItemId:'01ZGY6KXI6DTTDURHPJZH3XLUC6UFPV2JK',ordner:'Reduo / Reduo GmbH / IT / Reduo-Kostenplaner',max:900000};
+S.mcp=null;S.cloud={last:lsGet('kv.lastCloud'),busy:false,msg:''};
+/* Teilt die Daten in Stücke, die je unter max Bytes bleiben; im Normalfall ist es eines */
+function bkParts(colls,max){const enc=new TextEncoder(),size=o=>enc.encode(JSON.stringify(o)).length;
+  if(size(colls)<=max)return[colls];
+  const parts=[];let cur={},n=0;
+  for(const c of BK_COLLS)for(const id in (colls[c]||{})){const s=size(colls[c][id])+enc.encode(id).length+8;
+    if(n&&n+s>max){parts.push(cur);cur={};n=0}
+    (cur[c]=cur[c]||{})[id]=colls[c][id];n+=s}
+  if(n)parts.push(cur);return parts}
+function bkCloudErr(e,ok,n){const c=e&&e.code,teil=ok?`${ok} von ${n} Teilen gespeichert. `:'';
+  if(c==='needs_reauth')return teil+'Microsoft 365 muss neu verbunden werden: in claude.ai unter Einstellungen → Connectors.';
+  if(c==='server_not_connected'||c==='selection_required'||c==='server_not_found')return teil+'Microsoft 365 ist für dieses Konto nicht verbunden: in claude.ai unter Einstellungen → Connectors hinzufügen.';
+  if(c==='not_in_manifest'||c==='approval_required'||c==='consent_required'||c==='blocked_by_policy'||c==='not_granted')return teil+'Der Zugriff auf Microsoft 365 ist für den Kostenplaner nicht erlaubt. Beim nächsten Klick auf «Jetzt ins OneDrive sichern» fragt Claude nochmals.';
+  if(c==='capability_disabled'||c==='capability_removed')return teil+'Die Sicherung ins OneDrive ist in dieser Ansicht nicht verfügbar.';
+  if(c==='tool_error')return teil+'OneDrive hat die Datei abgelehnt: '+String((e&&e.message)||'').slice(0,200);
+  return teil+'OneDrive hat nicht geantwortet. Die Sicherung ist möglicherweise trotzdem angekommen – bitte im Ordner nachsehen und sonst nochmals versuchen.'}
+async function bkCloud(auto){if(!S.mcp||S.cloud.busy||S.ro)return;if(!bkReady()){if(!auto)toast('Daten sind noch nicht vollständig geladen');return}
+  S.cloud.busy=true;S.cloud.msg='';render();
+  const stamp=new Date().toISOString(),parts=bkParts(bkSnapshot(),BK_CLOUD.max);let ok=0;
+  try{for(let i=0;i<parts.length;i++){const colls=parts[i];
+      const doc={format:BK_FORMAT,version:1,exportedAt:stamp,ohneDateien:true,counts:Object.fromEntries(BK_COLLS.map(c=>[c,Object.keys(colls[c]||{}).length])),collections:colls,files:{}};
+      if(parts.length>1)doc.teil=`${i+1}/${parts.length}`;
+      await S.mcp.callTool(BK_CLOUD.server,BK_CLOUD.tool,{driveId:BK_CLOUD.driveId,parentItemId:BK_CLOUD.parentItemId,
+        filename:`Reduo Kostenplaner Sicherung ${bkStamp()}${parts.length>1?` Teil ${i+1} von ${parts.length}`:''}.json`,content:JSON.stringify(doc),conflictBehavior:'rename'},{cache:false});ok++}
+    S.cloud.last=stamp;lsSet('kv.lastCloud',stamp);if(!auto)toast('Sicherung im OneDrive gespeichert')}
+  catch(e){S.cloud.msg=bkCloudErr(e,ok,parts.length)}
+  S.cloud.busy=false;render()}
+const bkAlter=iso=>iso?Math.floor((Date.now()-Date.parse(iso))/864e5):null;
+try{claude.use('mcp').then(m=>{S.mcp=m||null;if(!m)return;render();
+  /* einmal pro Öffnen: sichern, sobald die Daten geladen sind und die letzte Sicherung zu alt ist */
+  const t=setInterval(()=>{if(!bkReady())return;clearInterval(t);const a=bkAlter(S.cloud.last);if(!S.ro&&S.positions.length&&(a==null||a>=BK_TAGE))bkCloud(true)},1500)}).catch(()=>{})}catch(e){}
+function bkCloudView(){
+  if(!S.mcp)return `<h3 class="sub">Sicherung ins OneDrive</h3><p class="steps">In dieser Ansicht nicht verfügbar. Sie funktioniert im Kostenplaner auf claude.ai, wenn Microsoft 365 verbunden ist.</p>`;
+  const a=bkAlter(S.cloud.last);
+  return `<h3 class="sub">Sicherung ins OneDrive</h3>
+  <p class="steps">Legt die Daten als JSON-Datei im Ordner «${esc(BK_CLOUD.ordner)}» ab – automatisch beim Öffnen, wenn die letzte Sicherung von diesem Gerät älter als ${BK_TAGE} Tage ist. Ohne Fotos, Belege und unterschriebene Dokumente; die sichert nur «Sicherung herunterladen». Die Datei lässt sich unter «Wiederherstellen» wieder einspielen.</p>
+  ${S.cloud.msg?`<div class="banner err">${esc(S.cloud.msg)}</div>`:''}
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><button class="btn" data-a="bk-cloud"${S.cloud.busy?' disabled':''}>${S.cloud.busy?'Wird gesichert …':'Jetzt ins OneDrive sichern'}</button><span class="muted">${a==null?'Von diesem Gerät wurde noch nie ins OneDrive gesichert.':'Letzte Sicherung ins OneDrive von diesem Gerät: '+esc(dch(S.cloud.last.slice(0,10)))}</span></div>`}
+/* Erinnerung: nach 7 Tagen ohne Sicherung auf diesem Gerät, höchstens einmal pro Tag wegklickbar */
 function bkHint(){if(S.ro||!S.dl||!S.positions.length||S.tab==='bk'||lsGet('kv.bkSnooze')===today())return'';
-  const last=lsGet('kv.lastBackup'),tage=last?Math.floor((Date.now()-Date.parse(last))/864e5):null;
+  const last=[lsGet('kv.lastBackup'),S.cloud&&S.cloud.last].filter(Boolean).sort().pop(),tage=last?Math.floor((Date.now()-Date.parse(last))/864e5):null;
   if(tage!=null&&!(tage>=BK_TAGE))return'';
   return `<div class="banner">${tage==null?'Auf diesem Gerät wurde noch keine Sicherung erstellt.':`Die letzte Sicherung auf diesem Gerät ist ${tage} Tage alt.`} <button class="btn" data-a="bk-json" style="margin-left:6px;padding:3px 9px">Jetzt sichern</button> <button class="btn ghost" data-a="bk-snooze">Heute nicht mehr erinnern</button></div>`}
 function bkView(){
@@ -91,6 +134,7 @@ function bkView(){
   return `<p class="lead">Sicherung aller Projekte, Positionen, Offerten, Rechnungen, Nachträge, Preise und Markierungen. Die JSON-Datei enthält alles inklusive Fotos und unterschriebener Dokumente und lässt sich wieder einspielen; die Excel-Datei ist zum Lesen und Weiterrechnen.</p>
   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn primary" data-a="bk-json">Sicherung herunterladen (JSON)</button><button class="btn" data-a="bk-xlsx">Alle Daten als Excel</button><span class="muted">${last?'Letzte Sicherung auf diesem Gerät: '+esc(dch(last.slice(0,10))):'Auf diesem Gerät wurde noch keine Sicherung erstellt.'}</span></div>
   ${counts}
+  ${bkCloudView()}
   <h3 class="sub">Wiederherstellen</h3>
   <p class="steps">Eine früher heruntergeladene Sicherung auswählen. Zuerst siehst du, was sich gegenüber heute unterscheidet; geschrieben wird erst nach deiner Bestätigung.</p>
   ${S.bk?rest:'<button class="btn" data-a="bk-pick">Sicherung auswählen …</button>'}`}
@@ -98,6 +142,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.clos
   if(a==='bk-json'){bkExportJson();return}
   if(a==='bk-xlsx'){bkExportXlsx();return}
   if(a==='bk-pick'){bkLoadFile();return}
+  if(a==='bk-cloud'){bkCloud(false);return}
   if(a==='bk-snooze'){lsSet('kv.bkSnooze',today());render();return}
   if(a==='bk-cancel'){S.bk=null;render();return}
   if(a==='bk-restore'){if(!b.classList.contains('armed')){b.classList.add('armed');b.dataset.t=b.textContent;b.textContent='Wirklich zurückschreiben?';setTimeout(()=>{if(b.isConnected){b.classList.remove('armed');b.textContent=b.dataset.t}},3500);return}

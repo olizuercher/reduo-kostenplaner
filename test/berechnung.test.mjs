@@ -118,3 +118,19 @@ test('Projektliste: Varianten unter dem Hauptprojekt, Archiv ausgeblendet', () =
   k.S.showArchiv = true; assert.deepEqual(werte(k.projOptions()), ['a', 'b', 'c', 'd', 'e', 'f', '__archiv']);
   k.S.showArchiv = false; k.S.cur = 'e'; assert.ok(werte(k.projOptions()).includes('e'), 'das gewählte Projekt bleibt sichtbar');
 });
+test('OneDrive-Sicherung: Daten werden bei Bedarf in Teile unter der Grössengrenze zerlegt, nichts geht verloren', () => {
+  const colls = { projects: { p1: { name: 'A' } }, positions: {}, offers: {}, invoices: {}, changes: {}, prices: {}, tags: {} };
+  for (let i = 0; i < 200; i++) colls.positions['id' + i] = { pid: 'p1', bkp: '211', text: 'Position ä ' + 'x'.repeat(80), ep: i };
+  assert.equal(k.bkParts(colls, 900000).length, 1);
+  const parts = k.bkParts(colls, 4000); assert.ok(parts.length > 3);
+  for (const p of parts) assert.ok(new TextEncoder().encode(JSON.stringify(p)).length <= 4400);
+  const ids = parts.flatMap(p => Object.entries(p).flatMap(([c, o]) => Object.keys(o).map(id => c + '/' + id)));
+  assert.equal(ids.length, 201); assert.equal(new Set(ids).size, 201);
+});
+test('OneDrive-Sicherung: jede Fehlerart bekommt ihren eigenen Hinweis', () => {
+  assert.match(k.bkCloudErr({ code: 'needs_reauth' }, 0, 1), /neu verbunden/);
+  assert.match(k.bkCloudErr({ code: 'server_not_connected' }, 0, 1), /nicht verbunden/);
+  assert.match(k.bkCloudErr({ code: 'approval_required' }, 0, 1), /nicht erlaubt/);
+  assert.match(k.bkCloudErr({ code: 'tool_error', message: 'zu gross' }, 1, 2), /^1 von 2 Teilen gespeichert\. OneDrive hat die Datei abgelehnt: zu gross/);
+  assert.match(k.bkCloudErr({ code: 'server_unavailable' }, 0, 1), /möglicherweise trotzdem angekommen/);
+});

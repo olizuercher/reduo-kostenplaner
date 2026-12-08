@@ -12,11 +12,15 @@ Testen: `node --test test/*.test.mjs`
 
 Vor jeder Veröffentlichung: bauen, testen, Seite im Browser prüfen. Veröffentlicht wird `dist/`.
 
-Veröffentlicht am 08.12.2026: Version 1796728038-51fd.
+Veröffentlicht am 08.12.2026: Version 1796733701-32b1.
+Fähigkeiten des Artifacts: assets, db, downloads, user, mcp (Microsoft 365: sharepoint_upload_file).
 
 Browser-Test: `test/browser/browser_test.py` (Aufruf steht im Kopf der Datei). Mit einer Sicherung des Nutzers
 vergleicht er zusätzlich die KV-Totale der echten Projekte. Die Sicherung gehört nicht ins Repository.
 
 Datenänderungen stehen unter `migrationen/`.
 
-Offen: Sicherung ins OneDrive (Ablageort offen), Freigabe für weitere Nutzer (macht der Besitzer).
+Sicherung ins OneDrive: Ordner Reduo / Reduo GmbH / IT / Reduo-Kostenplaner (OneDrive Robin Tobler), siehe `src/js/17-sicherung.js`.
+Das Hochladen aus der Seite lässt sich in der Testumgebung nicht prüfen (kein Connector).
+
+Offen: Freigabe für weitere Nutzer (macht der Besitzer).
